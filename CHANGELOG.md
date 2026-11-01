@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to the **Moondream Vision QA & Web Automation Suite** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [1.1.0] - 2026-11-01
+
+### Added
+- **Dynamic Hardware Adaptation Engine (`src/hardware-detector.js`)**:
+  - Automatically queries host CPU architecture, logical core counts, system RAM, GPU vendor, and dedicated video memory (VRAM) across Windows, Linux, and macOS.
+  - Built with zero external npm dependencies, using native OS commands (PowerShell/CIM on Windows, `nvidia-smi`, `lspci`, and `system_profiler` on macOS).
+  - Automatically evaluates host capabilities into **4 Performance Tiers** (Entry/Integrated, Mainstream/Mid-Range, Pro/Workstation, CPU Fallback).
+  - Caches configuration in `config/hardware-profile.json` for reproducible runs.
+  - Supports `--json`, `--save`, `--dry-run`, and direct `--launch` modes.
+- **1-Click Automated Engine Installer (`scripts/setup-engine.ps1` & `scripts/setup-engine.sh`)**:
+  - Automatically selects and downloads the matching `llama.cpp` pre-built release package from `ggml-org/llama.cpp` (CUDA 12.4 for NVIDIA, Vulkan for AMD/Intel, CPU/AVX2 for non-GPU systems).
+  - Extracts `llama-server.exe` and companion runtime DLLs directly into `engine/`.
+  - Added `npm run setup:engine` and `npm run setup:all` (engine + model weights) scripts to `package.json`.
+- **Smart 1-Click Launchers (`scripts/start-auto.bat` & `scripts/start-auto.sh`)**:
+  - Launches `llama-server` dynamically tuned to the user's hardware with no manual flag editing required.
+  - Automatically prompts and executes engine setup or model download if prerequisites are missing.
+- **Multi-Tier Hardware Compatibility Matrix**:
+  - Expanded the hardware documentation and README matrix from a static 4-line author-specific table into a comprehensive 4-tier matrix accommodating budget iGPUs (Intel UHD/Iris Xe), 2GB VRAM cards, workstations (RTX 4090 / Apple Silicon), and CI/Docker environments.
+
+### Changed
+- **OS Fluidity & Thread Starvation Protection**:
+  - Dynamically calculates CPU worker thread budgets (`logicalCores - 2` or capped at 60-70% on low-end systems), guaranteeing 1 to 2 CPU cores remain free for the OS, mouse cursor, and browser automation.
+  - Updated `scripts/start-cpu.bat`, `scripts/start-vulkan.bat`, and `scripts/start-cuda.bat` to support environment variable overrides (`MOONDREAM_LAYERS`, `MOONDREAM_THREADS`, `MOONDREAM_CTX`).
+- **Low-VRAM Out-of-Memory Protection**:
+  - When running on Tier 1 (integrated graphics or $\le$ 2GB VRAM), layer offload is safely capped at 10–18 layers (instead of hardcoded 99 layers), preventing Vulkan device memory allocation crashes.
+- **High-End Workstation Scaling**:
+  - On Tier 3 workstations ($\ge$ 8GB VRAM), context size scales up to 4096 tokens with turbo batch sizes for complex visual QA pipelines.
+- **Documentation**:
+  - Overhauled `README.md`, `docs/HARDWARE_SETUP.md`, and `docs/ANTIGRAVITY_INTEGRATION.md` to reflect the dynamic hardware engine and new 1-click commands.
+- **Package Metadata**:
+  - Bumped version to `1.1.0` in `package.json`.
+  - Added npm scripts: `detect`, `start:auto`, `setup:engine`, `setup:all`.
+
+---
+
+## [1.0.0] - 2026-11-01
+
+### Added
+- Initial release of the Moondream Vision QA & Web Automation Suite.
+- Token-saver vision bridge (`src/vision-bridge.js`) fusing browser screenshots with compact DOM summaries.
+- Zero-token visual inference via local Moondream 2 (1.8B) model.
+- Compact DOM extractor (`src/dom-extractor.js`) and generalized QA task runner (`src/qa-task-runner.js`).
+- Antigravity integration protocol (`docs/ANTIGRAVITY_INTEGRATION.md`).
+- Enterprise QA playbook (`docs/QA_AUTOMATION_PLAYBOOK.md`).
+- Initial startup batch scripts for AMD Vulkan, NVIDIA CUDA, and CPU.

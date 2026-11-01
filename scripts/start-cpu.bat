@@ -9,7 +9,7 @@ echo.
 echo  - Web UI & Local API:     http://127.0.0.1:5001
 echo  - OpenAI Vision Endpoint: http://127.0.0.1:5001/v1/chat/completions
 echo  - Hardware Acceleration:  CPU Multi-Threading (0 GPU layers)
-echo  - Context Window:         2048 tokens
+echo  - Tip: For automatic tuning, run: scripts\start-auto.bat
 echo.
 
 set "PROJECT_ROOT=%~dp0.."
@@ -41,22 +41,39 @@ if not exist "%LLAMA_BIN%" (
         set "LLAMA_BIN=llama-server.exe"
     ) else (
         echo [ERROR] llama-server.exe was not found in engine\ or system PATH.
-        echo Please ensure llama.cpp (AVX2 CPU release) is installed or placed in engine\
+        echo Run 'powershell -ExecutionPolicy Bypass -File scripts\setup-engine.ps1' to install it automatically.
         pause
         exit /b 1
     )
 )
 
-echo Starting Moondream 2 with: %MODEL_FILE%
+:: Calculate safe CPU threads budget dynamically if not explicitly specified
+if "%MOONDREAM_THREADS%"=="" (
+    if "%NUMBER_OF_PROCESSORS%"=="" (
+        set "MOONDREAM_THREADS=4"
+    ) else if %NUMBER_OF_PROCESSORS% LEQ 2 (
+        set "MOONDREAM_THREADS=1"
+    ) else if %NUMBER_OF_PROCESSORS% LEQ 4 (
+        set "MOONDREAM_THREADS=3"
+    ) else if %NUMBER_OF_PROCESSORS% LEQ 8 (
+        set "MOONDREAM_THREADS=6"
+    ) else (
+        set /a "MOONDREAM_THREADS=%NUMBER_OF_PROCESSORS%-2"
+    )
+)
+
+if "%MOONDREAM_CTX%"=="" set "MOONDREAM_CTX=1536"
+
+echo Starting Moondream 2 with: %MODEL_FILE% (CPU Mode, Safe Threads: %MOONDREAM_THREADS%, Ctx: %MOONDREAM_CTX%)
 "%LLAMA_BIN%" ^
   --model "%MODEL_FILE%" ^
   --mmproj "%MMPROJ_FILE%" ^
   --gpu-layers 0 ^
-  --ctx-size 2048 ^
+  --ctx-size %MOONDREAM_CTX% ^
   --jinja ^
   --chat-template-file "%PROJECT_ROOT%\templates\moondream.jinja" ^
   --host 127.0.0.1 ^
   --port 5001 ^
-  --threads 8
+  --threads %MOONDREAM_THREADS%
 
 pause

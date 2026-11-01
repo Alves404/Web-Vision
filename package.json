@@ -1,22 +1,30 @@
 {
   "name": "moondream-vision-qa",
-  "version": "1.0.0",
-  "description": "Token-optimized local visual AI bridge and DOM-fusion automation engine for web testing, QA questionnaires, and browser tasks.",
+  "version": "1.1.0",
+  "description": "Hardware-adaptive, token-optimized local visual AI bridge and DOM-fusion automation engine for web testing, QA questionnaires, and browser tasks.",
   "main": "src/vision-bridge.js",
   "scripts": {
     "test": "node src/vision-bridge.js --help",
-    "bridge": "node src/vision-bridge.js",
-    "download:models": "powershell -ExecutionPolicy Bypass -File scripts/download-models.ps1"
+    "detect": "node src/hardware-detector.js",
+    "start:auto": "node src/hardware-detector.js --launch",
+    "setup:engine": "powershell -ExecutionPolicy Bypass -File scripts/setup-engine.ps1",
+    "download:models": "powershell -ExecutionPolicy Bypass -File scripts/download-models.ps1",
+    "setup:all": "npm run setup:engine && npm run download:models",
+    "bridge": "node src/vision-bridge.js"
   },
   "keywords": [
     "moondream",
     "vision-ai",
     "qa-automation",
     "token-optimization",
+    "hardware-detection",
+    "adaptive-inference",
     "antigravity",
     "chrome-devtools",
     "visual-testing",
     "vulkan",
+    "cuda",
+    "low-vram",
     "web-automation"
   ],
   "author": "Joao Vitor Alves (@Alves404)",

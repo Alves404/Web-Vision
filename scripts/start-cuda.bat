@@ -8,8 +8,7 @@ echo ===========================================================================
 echo.
 echo  - Web UI & Local API:     http://127.0.0.1:5001
 echo  - OpenAI Vision Endpoint: http://127.0.0.1:5001/v1/chat/completions
-echo  - Hardware Acceleration:  CUDA GPU Offload (99 layers)
-echo  - Context Window:         2048 tokens
+echo  - Tip: For automatic tuning, run: scripts\start-auto.bat
 echo.
 
 set "PROJECT_ROOT=%~dp0.."
@@ -41,22 +40,27 @@ if not exist "%LLAMA_BIN%" (
         set "LLAMA_BIN=llama-server.exe"
     ) else (
         echo [ERROR] llama-server.exe was not found in engine\ or system PATH.
-        echo Please ensure llama.cpp (CUDA release) is installed or placed in engine\
+        echo Run 'powershell -ExecutionPolicy Bypass -File scripts\setup-engine.ps1' to install it automatically.
         pause
         exit /b 1
     )
 )
 
-echo Starting Moondream 2 with: %MODEL_FILE%
+:: Dynamic parameter overrides with safe defaults
+if "%MOONDREAM_LAYERS%"=="" set "MOONDREAM_LAYERS=99"
+if "%MOONDREAM_CTX%"=="" set "MOONDREAM_CTX=2048"
+if "%MOONDREAM_THREADS%"=="" set "MOONDREAM_THREADS=6"
+
+echo Starting Moondream 2 with: %MODEL_FILE% (CUDA, Layers: %MOONDREAM_LAYERS%, Threads: %MOONDREAM_THREADS%)
 "%LLAMA_BIN%" ^
   --model "%MODEL_FILE%" ^
   --mmproj "%MMPROJ_FILE%" ^
-  --gpu-layers 99 ^
-  --ctx-size 2048 ^
+  --gpu-layers %MOONDREAM_LAYERS% ^
+  --ctx-size %MOONDREAM_CTX% ^
   --jinja ^
   --chat-template-file "%PROJECT_ROOT%\templates\moondream.jinja" ^
   --host 127.0.0.1 ^
   --port 5001 ^
-  --threads 6
+  --threads %MOONDREAM_THREADS%
 
 pause

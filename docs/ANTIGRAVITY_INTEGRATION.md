@@ -129,4 +129,6 @@ Using the coordinates or element ID returned, dispatch the click or fill action 
 ---
 
 ## 3. High Performance Tip
-Keep the local server script running in the background (`scripts/start-vulkan.bat` or `start-cuda.bat`). With the weights permanently resident in GPU VRAM, inference takes **under 0.8 seconds per step**, compared to 3–6 seconds for multi-megabyte cloud vision API roundtrips.
+Keep the local server script running in the background (`npm run start:auto`, `scripts/start-auto.bat`, `scripts/start-vulkan.bat`, or `start-cuda.bat`). With the weights permanently resident in GPU VRAM (or RAM), inference takes **under 0.8 seconds per step**, compared to 3–6 seconds for multi-megabyte cloud vision API roundtrips.
+
+When initiating testing on an unfamiliar workstation, Antigravity or the developer can run `npm run detect` to immediately discover the optimal hardware profile and acceleration backend.

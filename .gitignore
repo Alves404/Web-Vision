@@ -27,11 +27,12 @@ dom_compacto.json
 node_modules/
 package-lock.json
 
-# Local Engine Binaries (llama.cpp build outputs)
-engine/*.exe
-engine/*.dll
-engine/*.so
-engine/*.dylib
+# Local Engine Binaries & Dependencies (llama.cpp build outputs)
+engine/
+!engine/.gitkeep
+
+# Machine Hardware Profile Cache
+config/hardware-profile.json
 
 # Release Archives
 *.zip

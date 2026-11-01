@@ -1,0 +1,43 @@
+{
+  "timestamp": "2026-11-01T00:00:00.000Z",
+  "system": {
+    "platform": "win32",
+    "arch": "x64",
+    "cpuModel": "Sample 8-Core Processor",
+    "logicalCores": 8,
+    "safeThreads": 6,
+    "totalRamGb": 16.0,
+    "freeRamGb": 10.5
+  },
+  "gpu": {
+    "detected": [
+      {
+        "vendor": "AMD",
+        "name": "AMD Radeon Graphics",
+        "vramMb": 4096,
+        "vramGb": 4.0,
+        "driver": "31.0.0",
+        "source": "win32-cim"
+      }
+    ],
+    "primary": {
+      "vendor": "AMD",
+      "name": "AMD Radeon Graphics",
+      "vramMb": 4096,
+      "vramGb": 4.0,
+      "driver": "31.0.0",
+      "source": "win32-cim"
+    }
+  },
+  "profile": {
+    "tier": 2,
+    "tierName": "Tier 2: Mainstream / Mid-Range GPU (Full Offload)",
+    "backend": "vulkan",
+    "gpuLayers": 99,
+    "ctxSize": 2048,
+    "batchSize": 512,
+    "threads": 6,
+    "recommendedModel": "moondream2-q4_k.gguf",
+    "warning": null
+  }
+}
