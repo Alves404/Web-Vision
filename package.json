@@ -1,0 +1,31 @@
+{
+  "name": "moondream-vision-qa",
+  "version": "1.0.0",
+  "description": "Token-optimized local visual AI bridge and DOM-fusion automation engine for web testing, QA questionnaires, and browser tasks.",
+  "main": "src/vision-bridge.js",
+  "scripts": {
+    "test": "node src/vision-bridge.js --help",
+    "bridge": "node src/vision-bridge.js",
+    "download:models": "powershell -ExecutionPolicy Bypass -File scripts/download-models.ps1"
+  },
+  "keywords": [
+    "moondream",
+    "vision-ai",
+    "qa-automation",
+    "token-optimization",
+    "antigravity",
+    "chrome-devtools",
+    "visual-testing",
+    "vulkan",
+    "web-automation"
+  ],
+  "author": "Joao Vitor Alves (@Alves404)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Alves404/moondream-vision-qa.git"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
