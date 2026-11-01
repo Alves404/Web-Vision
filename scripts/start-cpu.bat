@@ -12,28 +12,33 @@ echo  - Hardware Acceleration:  CPU Multi-Threading (0 GPU layers)
 echo  - Context Window:         2048 tokens
 echo.
 
-set PROJECT_ROOT=%~dp0..
+set "PROJECT_ROOT=%~dp0.."
 cd /d "%PROJECT_ROOT%"
 
-if not exist "%PROJECT_ROOT%\models\moondream2-q4_k.gguf" (
-    echo [ERROR] Model file not found: models\moondream2-q4_k.gguf
+set "MODEL_FILE=%PROJECT_ROOT%\models\moondream2-q4_k.gguf"
+if not exist "%MODEL_FILE%" (
+    set "MODEL_FILE=%PROJECT_ROOT%\models\moondream2-text-model-f16.gguf"
+)
+if not exist "%MODEL_FILE%" (
+    echo [ERROR] Model file not found: models\moondream2-q4_k.gguf or models\moondream2-text-model-f16.gguf
     echo Please run 'powershell -ExecutionPolicy Bypass -File scripts\download-models.ps1' first.
     pause
     exit /b 1
 )
 
-if not exist "%PROJECT_ROOT%\models\moondream2-mmproj-f16.gguf" (
+set "MMPROJ_FILE=%PROJECT_ROOT%\models\moondream2-mmproj-f16.gguf"
+if not exist "%MMPROJ_FILE%" (
     echo [ERROR] Vision projector not found: models\moondream2-mmproj-f16.gguf
     echo Please run 'powershell -ExecutionPolicy Bypass -File scripts\download-models.ps1' first.
     pause
     exit /b 1
 )
 
-set LLAMA_BIN="%PROJECT_ROOT%\engine\llama-server.exe"
-if not exist %LLAMA_BIN% (
+set "LLAMA_BIN=%PROJECT_ROOT%\engine\llama-server.exe"
+if not exist "%LLAMA_BIN%" (
     where llama-server.exe >nul 2>nul
     if %ERRORLEVEL% equ 0 (
-        set LLAMA_BIN=llama-server.exe
+        set "LLAMA_BIN=llama-server.exe"
     ) else (
         echo [ERROR] llama-server.exe was not found in engine\ or system PATH.
         echo Please ensure llama.cpp (AVX2 CPU release) is installed or placed in engine\
@@ -42,9 +47,10 @@ if not exist %LLAMA_BIN% (
     )
 )
 
-%LLAMA_BIN% ^
-  --model "%PROJECT_ROOT%\models\moondream2-q4_k.gguf" ^
-  --mmproj "%PROJECT_ROOT%\models\moondream2-mmproj-f16.gguf" ^
+echo Starting Moondream 2 with: %MODEL_FILE%
+"%LLAMA_BIN%" ^
+  --model "%MODEL_FILE%" ^
+  --mmproj "%MMPROJ_FILE%" ^
   --gpu-layers 0 ^
   --ctx-size 2048 ^
   --jinja ^

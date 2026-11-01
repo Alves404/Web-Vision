@@ -121,7 +121,10 @@ function queryRunningServer(imagePath, promptText, options = {}) {
 function queryDirectCli(imagePath, promptText, rootDir) {
   return new Promise((resolve, reject) => {
     const cliExe = path.join(rootDir, 'engine', 'llama-mtmd-cli.exe');
-    const modelPath = path.join(rootDir, 'models', 'moondream2-q4_k.gguf');
+    let modelPath = path.join(rootDir, 'models', 'moondream2-q4_k.gguf');
+    if (!fs.existsSync(modelPath)) {
+      modelPath = path.join(rootDir, 'models', 'moondream2-text-model-f16.gguf');
+    }
     const mmprojPath = path.join(rootDir, 'models', 'moondream2-mmproj-f16.gguf');
     const templateFile = path.join(rootDir, 'templates', 'moondream.jinja');
 
