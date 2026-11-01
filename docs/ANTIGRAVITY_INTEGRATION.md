@@ -34,7 +34,48 @@ sequenceDiagram
 
 ---
 
-## 2. Controle do Navegador no Antigravity IDE: Sessão Limpa vs. Sessão com Login
+## 2. Instalação e Configuração do Chrome DevTools MCP no Antigravity IDE
+
+Para que o **Antigravity IDE** possa controlar o navegador, capturar telas e interagir com elementos web via protocolo MCP (Model Context Protocol), siga as orientações abaixo:
+
+### Pré-requisitos
+1. **Google Chrome Instalado**: Certifique-se de que o Chrome está instalado no computador (no caminho padrão do sistema operacional).
+2. **Node.js (18 ou superior)**: O MCP utiliza `npx` para inicializar o servidor oficial `@ChromeDevTools/chrome-devtools-mcp`.
+
+### Método 1: Configuração Direta do MCP (Recomendado)
+No seu arquivo de configuração de servidores MCP do Antigravity (ou no arquivo de configuração do seu workspace/usuário, como `mcp_config.json` ou configurações de plugins), adicione:
+
+```json
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ]
+    }
+  }
+}
+```
+
+> [!TIP]
+> O argumento `-y` garante que o `npx` baixe e execute o pacote automaticamente sem solicitar confirmação interativa no terminal.
+
+### Método 2: Instalação via Plugin do Antigravity
+Se você utiliza a arquitetura de plugins do Antigravity (`~/.gemini/config/plugins/`), o plugin `chrome-devtools-plugin` pode ser instalado ou colocado no diretório de plugins, contendo:
+* `plugin.json` (com o manifesto oficial do Chrome DevTools Team).
+* `mcp_config.json` (apontando para `npx -y chrome-devtools-mcp@latest`).
+
+### Como Testar se a Instalação Funcionou
+1. Reinicie ou recarregue as ferramentas MCP no Antigravity IDE.
+2. No chat com o assistente, peça:
+   > *"Abra uma página de teste usando Chrome DevTools MCP."*
+3. O Antigravity chamará a ferramenta `new_page(url="https://example.com")` e uma janela limpa e dedicada do navegador será iniciada automaticamente.
+
+---
+
+## 3. Controle do Navegador no Antigravity IDE: Sessão Limpa vs. Sessão com Login
 
 O **Chrome DevTools MCP** integrado ao Antigravity IDE suporta dois modos operacionais para controle de ferramentas e páginas web:
 
@@ -54,7 +95,7 @@ Caso a automação precise rodar em um sistema corporativo protegido por autenti
 
 ---
 
-## 3. Dicionário de Ferramentas Web do Chrome DevTools MCP
+## 4. Dicionário de Ferramentas Web do Chrome DevTools MCP
 
 O Antigravity IDE dispõe das seguintes ferramentas para controle web via MCP:
 
@@ -75,7 +116,7 @@ O Antigravity IDE dispõe das seguintes ferramentas para controle web via MCP:
 
 ---
 
-## 4. O Fluxo Autônomo Completo (Passo a Passo)
+## 5. O Fluxo Autônomo Completo (Passo a Passo)
 
 ### Passo 0: Abrir a Página sem Login
 Inicie a navegação limpa através da ferramenta MCP:
@@ -172,5 +213,5 @@ Com os dados retornados, dispare o clique ou preenchimento via `evaluate_script`
 
 ---
 
-## 5. Dica de Alto Desempenho
+## 6. Dica de Alto Desempenho
 Mantenha o servidor Moondream 2 rodando em segundo plano (`npm run start:auto` ou `scripts\start-auto.bat`). Com os pesos carregados na memória do hardware detectado, cada ciclo visual leva **menos de 0,8 segundos**, eliminando a latência de 3 a 7 segundos de APIs de visão em nuvem.

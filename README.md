@@ -205,6 +205,26 @@ The agent will autonomously:
 4. Consultar `src/vision-bridge.js` para obter coordenadas e ações precisas com **zero tokens de imagem em nuvem**.
 5. Disparar ações (`click`, `fill`, `press_key`) com precisão submétrica.
 
+### Instalação e Configuração Rápida do Chrome DevTools MCP
+
+Para habilitar o controle do navegador no **Antigravity IDE** (ou qualquer cliente compatível com MCP):
+1. Certifique-se de ter o **Google Chrome** e o **Node.js 18+** instalados.
+2. Configure o servidor no seu arquivo de ferramentas MCP (`mcp_config.json`):
+   ```json
+   {
+     "mcpServers": {
+       "chrome-devtools": {
+         "command": "npx",
+         "args": [
+           "-y",
+           "chrome-devtools-mcp@latest"
+         ]
+       }
+     }
+   }
+   ```
+*(Ou instale através do marketplace/painel de plugins do Antigravity IDE buscando por `Chrome DevTools`)*.
+
 ### Chrome DevTools MCP no Antigravity IDE (Sessão Limpa Sem Login vs. Com Login)
 
 Ao utilizar o **Antigravity IDE** com o plugin Chrome DevTools MCP, você dispõe de dois modos de controle web:
