@@ -1,6 +1,6 @@
-# Moondream Vision QA & Web Automation Suite
+# Web-Vision: Moondream Vision QA & Web Automation Suite
 
-[![Release: v1.1.0](https://img.shields.io/badge/Release-v1.1.0_Adaptive_Hardware-blueviolet.svg)](https://github.com/Alves404/moondream-vision-qa/releases/latest)
+[![Release: v1.1.0](https://img.shields.io/badge/Release-v1.1.0_Adaptive_Hardware-blueviolet.svg)](https://github.com/Alves404/Web-Vision/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Hardware: Dynamic Auto-Tuning](https://img.shields.io/badge/Hardware-Dynamic_Auto--Tuning-success.svg)](#4-hardware-compatibility-matrix)
 [![Engine: llama.cpp Vulkan / CUDA / CPU](https://img.shields.io/badge/Engine-llama.cpp_Vulkan_%7C_CUDA_%7C_CPU-success.svg)](https://github.com/ggml-org/llama.cpp)
@@ -17,7 +17,7 @@ By offloading computer vision reasoning to a self-hosted **Moondream 2 (1.8B)** 
 
 ## Direct Download & Documentation
 
-* **Download Starter Package (v1.1.0 ZIP):** [moondream-vision-qa-v1.1.0.zip](https://github.com/Alves404/moondream-vision-qa/releases/latest)
+* **Download Starter Package (v1.1.0 ZIP):** [web-vision-v1.1.0.zip](https://github.com/Alves404/Web-Vision/releases/latest)
 * **Release Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
 * **AI Agent Integration Protocol:** [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md)
 * **QA & Questionnaire Playbook:** [`docs/QA_AUTOMATION_PLAYBOOK.md`](docs/QA_AUTOMATION_PLAYBOOK.md)
@@ -33,6 +33,7 @@ By offloading computer vision reasoning to a self-hosted **Moondream 2 (1.8B)** 
 4. [Hardware Compatibility Matrix](#4-hardware-compatibility-matrix)
 5. [Quickstart Guide](#5-quickstart-guide)
 6. [Teaching Antigravity & AI Agents](#6-teaching-antigravity--ai-agents)
+   * [Chrome DevTools MCP no Antigravity IDE (Sessão Limpa Sem Login vs. Com Login)](#chrome-devtools-mcp-no-antigravity-ide-sessão-limpa-sem-login-vs-com-login)
 7. [Enterprise QA & Questionnaire Automation](#7-enterprise-qa--questionnaire-automation)
 8. [AI-Assisted Engineering Notice](#8-ai-assisted-engineering-notice)
 9. [Credits & Authorship](#9-credits--authorship)
@@ -154,8 +155,8 @@ scripts\start-auto.bat
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/Alves404/moondream-vision-qa.git
-cd moondream-vision-qa
+git clone https://github.com/Alves404/Web-Vision.git
+cd Web-Vision
 ```
 
 ### 2. Automated 1-Click Engine & Model Setup
@@ -198,10 +199,24 @@ node src/vision-bridge.js "sample_screen.png" "Find the login button and state c
 When pairing with **Google Antigravity** or another AI coding assistant, direct the agent to read [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md).
 
 The agent will autonomously:
-1. Capture screenshots via Chrome DevTools MCP (`take_screenshot`).
-2. Run compact DOM extraction via `evaluate_script`.
-3. Call `src/vision-bridge.js` to get coordinate-accurate actions with zero cloud image token consumption.
-4. Execute actions with sub-millisecond precision.
+1. Iniciar ou conectar ao navegador via Chrome DevTools MCP.
+2. Capturar screenshots via Chrome DevTools MCP (`take_screenshot`).
+3. Executar extração compacta de DOM via `evaluate_script`.
+4. Consultar `src/vision-bridge.js` para obter coordenadas e ações precisas com **zero tokens de imagem em nuvem**.
+5. Disparar ações (`click`, `fill`, `press_key`) com precisão submétrica.
+
+### Chrome DevTools MCP no Antigravity IDE (Sessão Limpa Sem Login vs. Com Login)
+
+Ao utilizar o **Antigravity IDE** com o plugin Chrome DevTools MCP, você dispõe de dois modos de controle web:
+
+1. **Sessão Limpa / Sem Login (Modo Padrão de QA):**
+   - Ao chamar `new_page("https://site.com")`, o Antigravity IDE abre automaticamente uma janela dedicada e isolada do Chromium com perfil limpo (`--no-first-run`, `--no-default-browser-check`).
+   - Não compartilha logins pessoais, histórico ou cookies, sendo ideal para testes de cadastro, questionários e provas online do zero.
+2. **Sessão com Login / Depuração Ativa (Para páginas com 2FA / SSO):**
+   - Se o teste exigir uma conta corporativa já logada, inicie o Chrome com `--remote-debugging-port=9222 --user-data-dir="C:\chrome-dev-profile"` e faça login manualmente.
+   - O Antigravity IDE se conectará à sessão existente, inspecionando e controlando a aba autenticada sem precisar reinserir credenciais.
+
+*Consulte o guia completo com tabela de comandos em [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md).*
 
 ---
 
@@ -230,7 +245,7 @@ The token-reduction architecture, DOM-fusion synchronization bridge, multi-tier 
 ## 9. Credits & Authorship
 
 * **Author & Maintainer:** Joao Vitor Alves — **Google Student Ambassador 2026** — [github.com/Alves404](https://github.com/Alves404) (`@Alves404`)
-* **Project Repository:** [github.com/Alves404/moondream-vision-qa](https://github.com/Alves404/moondream-vision-qa)
+* **Project Repository:** [github.com/Alves404/Web-Vision](https://github.com/Alves404/Web-Vision)
 * **Underlying Vision Model:** [Moondream 2](https://github.com/vikhyat/moondream) by Vikhyat Korrapati (Apache 2.0)
 * **Local Inference Engine:** [llama.cpp](https://github.com/ggml-org/llama.cpp) by Georgi Gerganov (MIT)
 * **License:** Apache License 2.0. See [LICENSE](LICENSE) for details.

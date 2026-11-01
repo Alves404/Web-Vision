@@ -1,5 +1,5 @@
 {
-  "name": "moondream-vision-qa",
+  "name": "web-vision",
   "version": "1.1.0",
   "description": "Hardware-adaptive, token-optimized local visual AI bridge and DOM-fusion automation engine for web testing, QA questionnaires, and browser tasks.",
   "main": "src/vision-bridge.js",
@@ -31,7 +31,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Alves404/moondream-vision-qa.git"
+    "url": "https://github.com/Alves404/Web-Vision.git"
   },
   "engines": {
     "node": ">=18.0.0"

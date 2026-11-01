@@ -1,53 +1,110 @@
-# AI Agent Integration Protocol: Antigravity + Moondream 2 Local Vision
+# AI Agent Integration Protocol: Antigravity IDE + Web-Vision (Moondream 2)
 
-> **CORE DIRECTIVE FOR AI AGENTS (Antigravity, Claude, Copilot, Cursor):**  
+> **CORE DIRECTIVE FOR AI AGENTS (Google Antigravity, Claude, Copilot, Cursor):**  
 > Whenever inspecting web pages, identifying UI elements, or validating screen state via **Chrome DevTools MCP**, **DO NOT** load full-resolution `.png`/`.jpg` images into your cloud conversation context and **DO NOT** dump massive DOM trees.  
 > Instead, execute the local pipeline below using the **Moondream 2 local server (`127.0.0.1:5001`)**. This eliminates **over 95% of cloud token usage** while giving you precise `(x, y)` coordinates and structured action recommendations in ~50 tokens.
 
 ---
 
-## 1. System Architecture
+## 1. System Architecture & Browser Control
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Dev as QA Engineer / Developer
-    participant Agent as AI Coding Assistant (Antigravity)
-    participant Browser as Chrome DevTools MCP
-    participant Bridge as Local Vision Bridge (Node.js)
-    participant Moondream as Moondream 2 (Vulkan / CUDA GPU)
+    participant Agent as AI Coding Assistant (Antigravity IDE)
+    participant Chrome as Chrome DevTools MCP (Clean Browser)
+    participant Bridge as Local Vision Bridge (src/vision-bridge.js)
+    participant Moondream as Moondream 2 Server (127.0.0.1:5001)
 
     Dev->>Agent: Request: "Run QA tests & complete web questionnaire"
-    Agent->>Browser: resize_page(1280, 720) + take_screenshot()
-    Browser-->>Agent: Saved screenshot to local path
-    Agent->>Browser: evaluate_script(extractCompactDOM)
-    Browser-->>Agent: Compact interactive element list (~25 items)
+    Agent->>Chrome: new_page(url="https://target-portal.com")
+    Note over Chrome: Launches isolated browser instance<br/>(Clean profile, no login, zero pollution)
+    Agent->>Chrome: resize_page(1280, 720) + take_screenshot()
+    Chrome-->>Agent: Saved screenshot to local path
+    Agent->>Chrome: evaluate_script(extractCompactDOM)
+    Chrome-->>Agent: Compact interactive element list (~25 items)
     Agent->>Bridge: node src/vision-bridge.js screenshot.png "Find Submit" --dom dom.json
     Bridge->>Moondream: Zero-token local inference (POST /v1/chat/completions)
     Moondream-->>Bridge: Target located at (x: 640, y: 520), action: click
     Bridge-->>Agent: Compact JSON action (~50 tokens)
-    Agent->>Browser: evaluate_script("document.elementFromPoint(640, 520).click()")
-    Browser-->>Agent: Action executed successfully
+    Agent->>Chrome: click(x: 640, y: 520) / evaluate_script(click)
+    Chrome-->>Agent: Action executed successfully
 ```
 
 ---
 
-## 2. Three-Step Autonomous Loop
+## 2. Controle do Navegador no Antigravity IDE: Sessão Limpa vs. Sessão com Login
 
-### Step 1: Standardize Viewport & Capture State
-Standardize the browser window to `1280x720` for consistent coordinate mapping:
+O **Chrome DevTools MCP** integrado ao Antigravity IDE suporta dois modos operacionais para controle de ferramentas e páginas web:
 
-1. **Resize Window**:
-   ```json
-   { "tool": "resize_page", "width": 1280, "height": 720 }
+### Modo A: Sessão Limpa / Sem Login (Padrão para QA & Automação)
+Ideal para testes de formulários, cadastros, questionários e provas online em um ambiente 100% isolado:
+* **Comportamento:** Ao chamar a ferramenta MCP `new_page(url="...")`, o Antigravity IDE inicia automaticamente uma instância dedicada do Chromium com perfil temporário isolado (`--no-first-run`, `--no-default-browser-check`).
+* **Vantagens:** Não carrega histórico, não compartilha cookies da sua navegação pessoal e não exige login em contas Google/pessoais. É uma página virgem para testes reproduzíveis.
+
+### Modo B: Sessão com Login / Depuração Ativa (Para páginas com 2FA / SSO)
+Caso a automação precise rodar em um sistema corporativo protegido por autenticação de dois fatores (2FA), Captcha humano ou login prévio:
+1. Inicie o Google Chrome localmente com a porta de depuração remota habilitada:
+   ```cmd
+   chrome.exe --remote-debugging-port=9222 --user-data-dir="C:\chrome-debug-profile"
    ```
-2. **Take Local Screenshot**:
-   Save the screenshot locally without reading it into the LLM context:
+2. Realize o login manualmente na página desejada.
+3. No Antigravity IDE, o Chrome DevTools MCP se conecta automaticamente à sessão existente (`--browserUrl=http://127.0.0.1:9222`), permitindo ao agente inspecionar e controlar abas onde o usuário já está autenticado.
+
+---
+
+## 3. Dicionário de Ferramentas Web do Chrome DevTools MCP
+
+O Antigravity IDE dispõe das seguintes ferramentas para controle web via MCP:
+
+| Ferramenta MCP | Finalidade | Parâmetros Principais |
+| :--- | :--- | :--- |
+| `new_page` | Abre uma nova aba/janela limpa sem login prévio | `url: string` |
+| `navigate_page` | Redireciona a página ativa para outra URL | `pageId: string/number`, `url: string` |
+| `list_pages` | Lista todas as abas e janelas abertas e seus respectivos `pageId` | *(nenhum)* |
+| `select_page` | Coloca o foco em uma aba específica | `pageId: string/number` |
+| `resize_page` | Padroniza a resolução da tela (ex: `1280x720`) para coordenadas fixas | `width: number`, `height: number` |
+| `take_screenshot` | Captura print da tela e salva localmente (sem enviar pixels para a nuvem) | `filePath: string` |
+| `evaluate_script` | Executa JavaScript no contexto da página (ex: `dom-extractor.js`) | `script: string`, `pageId?: string` |
+| `click` | Clica em um elemento pelo `uid` retornado no snapshot | `uid: string`, `pageId?: string` |
+| `fill` | Preenche campos de texto ou formulário | `uid: string`, `value: string` |
+| `press_key` | Pressiona teclas como `Enter`, `Tab`, `ArrowDown` | `key: string` |
+| `handle_dialog` | Aceita ou recusa alertas, prompts ou confirms nativos | `accept: boolean`, `promptText?: string` |
+| `close_page` | Fecha a aba após a conclusão da bateria de testes | `pageId: string/number` |
+
+---
+
+## 4. O Fluxo Autônomo Completo (Passo a Passo)
+
+### Passo 0: Abrir a Página sem Login
+Inicie a navegação limpa através da ferramenta MCP:
+```json
+{
+  "tool": "new_page",
+  "url": "https://meu-portal-de-testes.com/questionario"
+}
+```
+
+### Passo 1: Padronizar o Viewport
+Padronize a resolução para `1280x720`, garantindo mapeamento de coordenadas consistente:
+```json
+{
+  "tool": "resize_page",
+  "width": 1280,
+  "height": 720
+}
+```
+
+### Passo 2: Capturar Print Local e Extrair DOM Compacto
+1. Salve o screenshot localmente sem carregar no contexto da LLM:
    ```json
-   { "tool": "take_screenshot", "filePath": "./captura_atual.png" }
+   {
+     "tool": "take_screenshot",
+     "filePath": "./captura_atual.png"
+   }
    ```
-3. **Extract Compact DOM (Zero Bloat)**:
-   Run `src/dom-extractor.js` via `evaluate_script` to get the top visible interactive elements:
+2. Execute o extrator compacto (`src/dom-extractor.js`) via `evaluate_script`:
    ```javascript
    () => {
      const selector = 'button, a[href], input, select, textarea, [role="button"], [role="radio"]';
@@ -69,66 +126,51 @@ Standardize the browser window to `1280x720` for consistent coordinate mapping:
        .slice(0, 25);
    }
    ```
-   Save the returned JSON array to `dom_atual.json`.
+   Salve o JSON retornado em `./dom_atual.json`.
 
----
-
-### Step 2: Query Moondream 2 Locally (Zero Cloud Token Cost)
-
-Invoke `src/vision-bridge.js` using `run_command`:
-
+### Passo 3: Consultar Moondream 2 Localmente (Zero Gasto de Tokens)
+Execute o `vision-bridge.js` através de `run_command`:
 ```powershell
-node src/vision-bridge.js "./captura_atual.png" "Find the Next Question or Submit button" --dom "./dom_atual.json"
+node src/vision-bridge.js "./captura_atual.png" "Encontre o botão de Avançar ou Submeter Questionário" --dom "./dom_atual.json"
 ```
 
-The script returns an ultra-compact JSON action:
-
+A ponte retorna um payload JSON ultracompacto (~50 tokens):
 ```json
 {
   "ok": true,
   "engine": "vulkan-http-server",
-  "goal": "Find the Next Question or Submit button",
-  "visionReading": "The page displays Question 3 with 4 multiple-choice options. The 'Next' button is in the bottom right corner.",
+  "goal": "Encontre o botão de Avançar ou Submeter Questionário",
+  "visionReading": "A página exibe a Questão 4. O botão 'Avançar' está posicionado no canto inferior direito.",
   "recommendedAction": {
     "action": "click",
-    "targetText": "Next",
+    "targetText": "Avançar",
     "selector": null,
-    "id": "btn-next-step",
+    "id": "btn-proximo-passo",
     "x": 860,
     "y": 640
   }
 }
 ```
 
----
-
-### Step 3: Execute Action with Sub-Second Precision
-
-Using the coordinates or element ID returned, dispatch the click or fill action via `evaluate_script`:
-
+### Passo 4: Executar Ação no Navegador
+Com os dados retornados, dispare o clique ou preenchimento via `evaluate_script` ou ferramenta nativa:
 ```javascript
 () => {
-  // If element ID was matched:
-  const elById = document.getElementById("btn-next-step");
+  const elById = document.getElementById("btn-proximo-passo");
   if (elById) {
     elById.click();
     return { executed: true, method: "id" };
   }
-
-  // Fallback to coordinates:
   const target = document.elementFromPoint(860, 640);
   if (target) {
     target.click();
-    return { executed: true, method: "point", tag: target.tagName };
+    return { executed: true, method: "point" };
   }
-
   return { executed: false };
 }
 ```
 
 ---
 
-## 3. High Performance Tip
-Keep the local server script running in the background (`npm run start:auto`, `scripts/start-auto.bat`, `scripts/start-vulkan.bat`, or `start-cuda.bat`). With the weights permanently resident in GPU VRAM (or RAM), inference takes **under 0.8 seconds per step**, compared to 3–6 seconds for multi-megabyte cloud vision API roundtrips.
-
-When initiating testing on an unfamiliar workstation, Antigravity or the developer can run `npm run detect` to immediately discover the optimal hardware profile and acceleration backend.
+## 5. Dica de Alto Desempenho
+Mantenha o servidor Moondream 2 rodando em segundo plano (`npm run start:auto` ou `scripts\start-auto.bat`). Com os pesos carregados na memória do hardware detectado, cada ciclo visual leva **menos de 0,8 segundos**, eliminando a latência de 3 a 7 segundos de APIs de visão em nuvem.
