@@ -143,7 +143,17 @@ ${cyan}${bold}==================================================================
     allOk = false;
   }
 
-  // 5. Moondream Local Server Status (Port 5001)
+  // 5. Chrome DevTools MCP Configuration
+  const hasMcp = fs.existsSync(path.join(PROJECT_ROOT, 'mcp_config.json')) || fs.existsSync(path.join(PROJECT_ROOT, '.mcp.json'));
+  if (hasMcp) {
+    console.log(` ${green}[OK]${reset} DevTools MCP Config: mcp_config.json detected for Antigravity IDE`);
+  } else {
+    console.log(` ${yellow}[WARNING]${reset} DevTools MCP Config: Missing in repository root.`);
+    console.log(`           Run: ${bold}npm run setup:mcp${reset} to configure automatically.`);
+    allOk = false;
+  }
+
+  // 6. Moondream Local Server Status (Port 5001)
   const serverCheck = await checkMoondreamServer(5001);
   if (serverCheck.running) {
     console.log(` ${green}[OK]${reset} Local Moondream Server: Active and listening at http://127.0.0.1:5001`);

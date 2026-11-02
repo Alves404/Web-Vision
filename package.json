@@ -8,9 +8,10 @@
     "doctor": "node scripts/doctor.js",
     "detect": "node src/hardware-detector.js",
     "start:auto": "node src/hardware-detector.js --launch",
+    "setup:mcp": "node scripts/setup-mcp.js",
     "setup:engine": "powershell -ExecutionPolicy Bypass -File scripts/setup-engine.ps1",
     "download:models": "powershell -ExecutionPolicy Bypass -File scripts/download-models.ps1",
-    "setup:all": "npm run setup:engine && npm run download:models",
+    "setup:all": "node scripts/setup-mcp.js && npm run setup:engine && npm run download:models",
     "bridge": "node src/vision-bridge.js"
   },
   "keywords": [
