@@ -45,7 +45,7 @@ Think of **Web-Vision** as an intelligent visual co-pilot that sits next to you,
 
 Web-Vision solves a fundamental problem in modern AI browser automation:
 * **The Traditional Cloud Bottleneck:** Standard AI agents take high-resolution screenshots and broadcast them to third-party cloud APIs (such as GPT-4o or Claude 3.5 Sonnet). Each screenshot consumes 1,500 to 3,000+ vision tokens. A 50-step end-to-end questionnaire or testing suite easily burns **100,000 to 150,000 cloud tokens** per run, costing substantial API dollars, depleting account quotas, and exposing private mockups.
-* **The Web-Vision Edge Solution:** We embed an ultra-lightweight vision model (**Moondream 2**, ~1.8B parameters) running **100% locally on your computer's GPU or CPU**. It inspects your viewport in under 0.6 seconds at zero cloud cost, never broadcasts screen captures to external servers, and sends only an ultra-compact (~50 tokens) coordinate action JSON to your cloud assistant (such as **Google Antigravity**).
+* **The Web-Vision Web Solution:** We embed an ultra-lightweight vision model (**Moondream 2**, ~1.8B parameters) running **100% locally on your computer's GPU or CPU**. It inspects your viewport in under 0.6 seconds at zero cloud cost, never broadcasts screen captures to external servers, and sends only an ultra-compact (~50 tokens) coordinate action JSON to your cloud assistant (such as **Google Antigravity**).
 * **Real Savings:** Achieves **over 95% reduction in cloud token consumption** while unlocking sub-second visual reasoning with strict data confidentiality.
 
 ---
