@@ -7,98 +7,184 @@
 [![Model: Moondream 2](https://img.shields.io/badge/Model-Moondream_2_(1.8B)-orange.svg)](https://github.com/vikhyat/moondream)
 [![Stack: Node.js 18+](https://img.shields.io/badge/Stack-Node.js_18+-informational.svg)](src/)
 
-> **A high-speed, hardware-adaptive local visual AI automation bridge and DOM-fusion engine engineered for Quality Assurance (QA) engineers, multi-step web task automation, and autonomous browser agents.**
+---
 
-By offloading computer vision reasoning to a self-hosted **Moondream 2 (1.8B)** model running locally on your hardware (NVIDIA CUDA, AMD/Intel Vulkan, Apple Silicon Metal, or CPU), this suite eliminates expensive cloud screenshot uploads, guarantees 100% on-premises data privacy, and reduces cloud agent token consumption by **over 95%**.
+## 💡 O Que é o Web-Vision? (Em Poucas Palavras e Sem Complicação)
 
-**New in v1.1.0:** The engine features a **Dynamic Hardware Profiler** (`src/hardware-detector.js`) that automatically inspects your CPU, RAM, GPU vendor, and VRAM to dynamically tune GPU layer offloading, context window size, and CPU thread budgets—preventing out-of-memory (OOM) crashes on budget machines and unlocking maximum performance on workstations.
+Imagine que você tem um **copiloto inteligente de testes** sentado ao seu lado: ele abre o Google Chrome, enxerga a página com olhos próprios, localiza onde estão as perguntas e clica nos botões e alternativas por você — enquanto **você assiste a tudo acontecendo ao vivo na tela do seu computador**.
+
+O **Web-Vision** foi criado para resolver um problema que incomoda todo mundo que tenta usar IA para navegar na web:
+* ❌ **A forma antiga e cara:** Ferramentas comuns de IA tiram prints pesados da sua tela e enviam para servidores distantes na nuvem (como GPT-4o ou Claude). Isso custa muito dinheiro, estoura cotas de tokens em poucos minutos, demora para responder e expõe seus dados.
+* ✅ **A solução do Web-Vision:** Nós colocamos uma inteligência artificial visual superleve (**Moondream 2**) para rodar **100% dentro do seu próprio computador** (na sua placa de vídeo ou processador). Ela enxerga sua tela de graça, não manda nenhum dado para fora e responde em menos de 1 segundo.
+* 🎯 **Economia Real:** Reduz o consumo de tokens de nuvem em **mais de 95%** e permite que o assistente **Google Antigravity IDE** controle o navegador de forma cirúrgica.
 
 ---
 
-## Direct Download & Documentation
+## 📋 O Que Você Precisa Ter (Pré-requisitos)
 
-* **Download Starter Package (v1.1.0 ZIP):** [web-vision-v1.1.0.zip](https://github.com/Alves404/Web-Vision/releases/latest)
-* **Release Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
-* **AI Agent Integration Protocol:** [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md)
-* **QA & Questionnaire Playbook:** [`docs/QA_AUTOMATION_PLAYBOOK.md`](docs/QA_AUTOMATION_PLAYBOOK.md)
-* **Hardware Profiles & Deep Benchmarks:** [`docs/HARDWARE_SETUP.md`](docs/HARDWARE_SETUP.md)
+Para rodar o Web-Vision sem nenhum problema no seu computador, certifique-se de ter:
 
----
-
-## Table of Contents
-
-1. [The Token Explosion Problem & Solution](#1-the-token-explosion-problem--solution)
-2. [Architecture Overview](#2-architecture-overview)
-3. [Key Features](#3-key-features)
-4. [Hardware Compatibility Matrix](#4-hardware-compatibility-matrix)
-5. [Quickstart Guide](#5-quickstart-guide)
-6. [Teaching Antigravity & AI Agents](#6-teaching-antigravity--ai-agents)
-   * [Chrome DevTools MCP no Antigravity IDE (Sessão Limpa Sem Login vs. Com Login)](#chrome-devtools-mcp-no-antigravity-ide-sessão-limpa-sem-login-vs-com-login)
-7. [Enterprise QA & Questionnaire Automation](#7-enterprise-qa--questionnaire-automation)
-8. [AI-Assisted Engineering Notice](#8-ai-assisted-engineering-notice)
-9. [Credits & Authorship](#9-credits--authorship)
+1. **Google Antigravity IDE (ou Antigravity CLI)**: O ambiente de desenvolvimento com IA onde você conversa e comanda a automação.
+2. **Google Chrome**: O navegador padrão instalado no seu sistema.
+3. **Node.js (versão 18 ou superior)**: O ambiente que roda nossos scripts locais e o `npx`.
+4. **Hardware Compatível**: Qualquer computador moderno (ele se adapta sozinho para placas NVIDIA, AMD Radeon, gráficos integrados Intel ou processador puro).
 
 ---
 
-## 1. The Token Explosion Problem & Solution
+## 🎬 Como o Processo Ocorre na Prática (O Fluxo ao Vivo no Antigravity IDE)
 
-Automating browser workflows with modern multimodal cloud LLMs (GPT-4o, Claude 3.5 Sonnet, Gemini Pro) introduces two severe bottlenecks:
-
-1. **Massive Cloud Token Consumption:**  
-   Sending high-resolution screenshots (`1920x1080` or `1280x720`) consumes **1,000 to 3,000+ vision tokens per screen**. A 50-step end-to-end QA flow or complex questionnaire can easily burn **100,000 to 150,000 cloud tokens** per run, rapidly depleting team quotas and incurring steep API bills.
-2. **Confidentiality & Privacy Concerns:**  
-   Internal staging portals, proprietary corporate applications, and pre-release UI mockups cannot be broadcast to third-party cloud vision endpoints without violating compliance guidelines.
-
-### The Solution: Edge Vision with DOM-Fusion
-This project places an ultra-lightweight vision model (**Moondream 2**, ~1.8B parameters quantized to `Q4_K_M`) directly on the local machine:
-* **Screenshots are processed locally** inside GPU VRAM (or RAM) in **~0.4s to 0.9s** at **zero token cost**.
-* The local engine fuses computer vision with a lightweight snapshot of interactive DOM elements (buttons, inputs, links).
-* The cloud assistant (such as **Google Antigravity**) only receives an ultra-compact JSON action payload (**~50 tokens**) specifying the exact target element and `(x, y)` click coordinates.
+Veja o ciclo de vida completo de como a ferramenta executa uma tarefa (como um Quiz, formulário ou teste de QA):
 
 ```text
-Traditional Cloud VLM Flow:
-[ Browser Screenshot (2,500 tokens) ] ──────> [ Cloud LLM API ($$$) ] ──────> [ Action ]
+  1. VOCÊ LIGA O MOTOR       2. VOCÊ DÁ O COMANDO       3. O CHROME ABRE LIMPO      4. VISÃO LOCAL EM 0.6s     5. CLIQUE AO VIVO NA TELA
+ [ npm run start:auto ] ──> [ Antigravity IDE ] ───> [ 2ª Aba no Monitor ] ───> [ Moondream no seu PC ] ──> [ Scroll + Destaque Verde ]
+ (Lê seu hardware e          ("Resolva o Quiz da     (Abre sem logins nem        (Acha o botão certo em      (Você assiste à resposta
+  ativa a IA local)           página X...")           cookies pessoais)           milissegundos e 0 tokens)   sendo marcada na tela)
+```
 
-Moondream Token-Saver Architecture:
-[ Browser Screenshot ] ──> [ Local Moondream GPU (0 tokens) ] ──> [ JSON Action (~50 tokens) ] ──> [ Antigravity ]
-                                                                     (>95% Token Savings)
+1. **Início do Servidor Local:** Você executa `npm run start:auto`. O Web-Vision detecta sua placa de vídeo e deixa o Moondream 2 pronto na memória do seu PC.
+2. **Pedido no Antigravity:** Você envia a URL da atividade no chat do Antigravity.
+3. **Abertura na Segunda Aba (Sem Login):** O Chrome abre automaticamente uma janela dedicada com um perfil limpo e isolado (sem histórico, sem senhas suas e sem conta Google conectada) e foca a **Segunda Aba** na frente dos seus olhos.
+4. **Visão Local Sem Custo:** A cada questão, o Moondream lê a imagem localmente e diz exatamente qual elemento deve ser marcado.
+5. **Execução Visual:** O assistente rola a página suavemente, acende uma **borda luminosa verde esmeralda** na alternativa correta, exibe um badge flutuante no topo e clica, avançando pergunta por pergunta até a submissão final.
+
+---
+
+## 🛠️ Passo a Passo Completo de Instalação (Do Zero ao Funcionamento)
+
+### Passo 1: Clonar o Repositório
+Abra o terminal no diretório onde deseja guardar o projeto:
+```bash
+git clone https://github.com/Alves404/Web-Vision.git
+cd Web-Vision
+```
+
+### Passo 2: Configurar o Chrome DevTools MCP no Antigravity IDE
+Para que o Antigravity IDE tenha as "mãos" para controlar o Chrome, adicione a ferramenta MCP no seu arquivo `mcp_config.json` (ou nas configurações de MCP do Antigravity):
+
+```json
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ]
+    }
+  }
+}
+```
+*(O parâmetro `-y` garante que o `npx` baixe e ative o conector oficial automaticamente sem pedir confirmações manuais no terminal).*
+
+### Passo 3: Baixar o Motor e os Modelos de IA (Instalação em 1 Clique)
+Execute o instalador automatizado:
+```bash
+npm run setup:all
+```
+*O que esse comando faz sozinho por você:*
+* Detecta se o seu computador usa **NVIDIA (CUDA)**, **AMD/Intel (Vulkan)** ou **CPU**.
+* Baixa a versão oficial correspondente do `llama.cpp` direto do GitHub e instala na pasta `engine/`.
+* Baixa os pesos da inteligência visual Moondream 2 direto do Hugging Face para a pasta `models/`.
+
+### Passo 4: Fazer o Diagnóstico Pré-Voo (Doctor)
+Para ter **100% de certeza** de que seu ambiente está perfeito antes de rodar qualquer teste, execute:
+```bash
+npm run doctor
+```
+Ele exibirá um checklist verde validando:
+* [OK] Node.js 18+ instalado.
+* [OK] Google Chrome encontrado no caminho padrão.
+* [OK] Binário do motor presente em `engine/`.
+* [OK] Modelos de IA presentes em `models/`.
+* [OK] Status do servidor Moondream (ativo ou dicas para ligar).
+
+---
+
+## 🚦 Como Iniciar e Usar
+
+### 1. Ligue o Servidor Visual
+Em um terminal, execute:
+```bash
+npm run start:auto
+```
+*(No Windows, você também pode simplesmente dar dois cliques em `scripts\start-auto.bat`)*.
+O servidor adaptativo subirá ouvindo em `http://127.0.0.1:5001`. Deixe essa janela aberta no cantinho da tela.
+
+### 2. Comande o Antigravity IDE (Prompt Oficial de Quiz / QA)
+No Antigravity IDE, copie e cole este comando para iniciar a automação:
+
+```text
+Atue como um Engenheiro de QA Autônomo executando o protocolo Web-Vision.
+Sua missão é responder e completar o quiz disponível na URL: [COLE_A_URL_AQUI]
+
+DIRETIVAS OBRIGATÓRIAS DE EXECUÇÃO:
+1. Abra a página na SEGUNDA ABA sem login usando a ferramenta new_page e foque a janela no monitor com select_page.
+2. É ESTRITAMENTE PROIBIDO listar as respostas das perguntas no chat em formato de texto. Você é um piloto de automação de QA, NÃO um gabarito de texto.
+3. Para cada questão na tela:
+   - Capture o estado visual e use src/vision-bridge.js com Moondream 2 local para inferência com zero tokens em nuvem.
+   - Clique FISICAMENTE na alternativa diretamente no navegador usando highlightAndSelect de src/qa-task-runner.js para que eu veja a resposta sendo marcada na tela.
+   - Clique no botão "Avançar / Próxima" usando advanceWithVisualFeedback.
+4. Repita o ciclo questão por questão até finalizar e submeter o teste.
+5. No chat, envie apenas logs curtos de progresso (ex: "[OK] Questão 1 marcada com Opção B. Avançando...").
 ```
 
 ---
 
-## 2. Architecture Overview
+## 4. Hardware Compatibility Matrix (Adaptação Dinâmica)
+
+O motor do Web-Vision analisa a memória RAM, processador e placa de vídeo da sua máquina, classificando-a automaticamente em um dos 4 níveis de desempenho:
+
+| Performance Tier | Hardware Alvo | Backend Recomendado | Camadas na GPU | Threads Seguras | Contexto | Latência Típica |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Tier 1: Entrada / Integrada** *(Low-VRAM)* | Intel UHD / Iris Xe, AMD Vega iGPU, GPUs com $\le$ 2GB VRAM, ou notebooks de 8GB RAM | Vulkan / CPU Adaptativo | **10 a 18 camadas** *(evita estouro de memória e travamento do Windows)* | $\le$ 3-4 threads | 1024 – 1536 tokens | ~0.9s – 1.4s |
+| **Tier 2: Mainstream / Intermediário** *(Full Offload)* | AMD Radeon RX 550 / RX 580 (4GB), NVIDIA GTX 1060 / 1650 (4-6GB), RTX 2050 / 3050, Apple M1/M2 | Vulkan (`ggml-vulkan.dll`) / CUDA (`ggml-cuda.dll`) | **99 camadas** *(offload total)* | `núcleos - 2` (4 a 6 threads) | 2048 tokens | ~0.4s – 0.7s |
+| **Tier 3: Pro / Workstation** *(Turbo Máximo)* | NVIDIA RTX 3060 / 4060 / 4070 / 4080 / 4090 (8GB - 24GB), Radeon 6700XT+, Apple M-Pro / Max | CUDA (`ggml-cuda.dll`) / Metal | **99 camadas** *(offload total + Turbo Batch)* | `núcleos - 2` (até 12 threads) | 4096 tokens *(análise profunda de DOM)* | ~0.2s – 0.4s |
+| **Tier 4: CPU Pura / VM** *(AVX2)* | Processadores Intel / AMD (sem placa de vídeo dedicada), Docker, GitHub Actions | CPU Multi-Threading | **0 camadas** *(inferência limpa em CPU)* | Orçamento seguro *(deixa núcleos livres para o Windows)* | 1536 tokens | ~1.8s – 3.2s |
+
+> [!TIP]
+> Para inspecionar as configurações calculadas para a sua máquina sem iniciar o servidor, execute a qualquer momento:
+> ```bash
+> npm run detect
+> ```
+
+---
+
+## 5. Arquitetura Técnica Detalhada
+
+Para desenvolvedores e engenheiros de QA que desejam entender a sincronização sob o capô:
 
 ```mermaid
 flowchart TD
-    subgraph BrowserEnvironment ["Browser / QA Environment"]
-        WebPage["Target Web App / Portal / Form"]
+    subgraph BrowserEnvironment ["Ambiente de Navegação (Chrome DevTools MCP)"]
+        WebPage["Portal Web / Questionário / Formulário"]
         DevTools["Chrome DevTools Protocol (CDP)"]
     end
 
-    subgraph HardwareAdapter ["Adaptive Hardware Layer (New in v1.1.0)"]
-        Detector["Hardware Profiler (src/hardware-detector.js)"]
-        Tiers["Dynamic Tier Classification (Tiers 1 - 4)"]
+    subgraph HardwareAdapter ["Camada de Adaptação de Hardware (v1.1.0)"]
+        Detector["Profiler de Hardware (src/hardware-detector.js)"]
+        Tiers["Classificação Dinâmica de Tiers (Tiers 1 - 4)"]
         Detector --> Tiers
     end
 
-    subgraph LocalMachine ["Local Workstation (Zero Cloud Cost)"]
-        Screenshot["Local Viewport Snapshot (.png)"]
-        DomExtractor["Compact DOM Scanner (dom-extractor.js)"]
-        VisionBridge["Vision & DOM Bridge (src/vision-bridge.js)"]
-        Moondream["Moondream 2 Local Server (127.0.0.1:5001)"]
-        Tiers -.->|Dynamically tunes layers, threads & ctx| Moondream
+    subgraph LocalMachine ["Máquina Local do Usuário (Custo Zero de Nuvem)"]
+        Screenshot["Captura de Viewport Local (.png)"]
+        DomExtractor["Scanner de DOM Compacto (dom-extractor.js)"]
+        VisionBridge["Ponte de Fusão Visão + DOM (src/vision-bridge.js)"]
+        Moondream["Servidor Local Moondream 2 (127.0.0.1:5001)"]
+        Tiers -.->|Sintoniza camadas, threads e contexto| Moondream
     end
 
-    subgraph AgentCloud ["AI Agent Layer"]
-        Antigravity["Antigravity / AI Agent"]
+    subgraph AgentCloud ["Camada de Agente de IA"]
+        Antigravity["Google Antigravity IDE / AI Agent"]
     end
 
     WebPage -->|take_screenshot| Screenshot
     WebPage -->|evaluate_script| DomExtractor
     Screenshot & DomExtractor --> VisionBridge
-    VisionBridge <-->|Zero-Token Vision Query| Moondream
-    VisionBridge -->|Structured Action JSON (~50 tokens)| Antigravity
-    Antigravity -->|Execute Action (click / fill)| DevTools
+    VisionBridge <-->|Consulta Visual com Zero Tokens| Moondream
+    VisionBridge -->|Payload JSON Compacto (~50 tokens)| Antigravity
+    Antigravity -->|Executa Ação Física (click / fill)| DevTools
     DevTools --> WebPage
 
     style Moondream fill:#1b4332,stroke:#40916c,stroke-width:2px,color:#fff
@@ -109,169 +195,29 @@ flowchart TD
 
 ---
 
-## 3. Key Features
+## 6. Documentação Complementar
 
-* **Dynamic Hardware Auto-Tuning:** Automatically detects your CPU cores, RAM, and GPU VRAM, tuning inference parameters to avoid system lockups or memory exhaustion.
-* **Sub-Second Local Vision Inference:** Delivers answers and coordinates in under 800ms using GPU hardware acceleration.
-* **Universal DOM-to-Vision Correlation:** Seamlessly matches visual descriptions ("Submit Form button in bottom-right") to real DOM client bounding boxes.
-* **Low Memory Footprint:** Runs comfortably in less than **2.2 GB of VRAM**, enabling full GPU acceleration on entry-level GPUs or CPU fallback.
-* **1-Click Automated Setup:** Automatically detects your hardware and downloads matching `llama.cpp` binaries (`npm run setup:engine`) and quantized weights (`npm run download:models`).
-* **Cross-Platform Launchers:** One-click startup scripts for Windows (`.bat`), Linux, and macOS (`.sh`).
-* **Autonomous Agent Ready:** Built with explicit instruction protocols designed for Google Antigravity, Claude, and developer agents.
+* **Guia Avançado de Integração com o Antigravity IDE:** [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md)
+* **Playbook de Automação de Questionários & QA:** [`docs/QA_AUTOMATION_PLAYBOOK.md`](docs/QA_AUTOMATION_PLAYBOOK.md)
+* **Guia de Otimização e Benchmarks de Hardware:** [`docs/HARDWARE_SETUP.md`](docs/HARDWARE_SETUP.md)
+* **Histórico de Versões e Atualizações:** [`CHANGELOG.md`](CHANGELOG.md)
 
 ---
 
-## 4. Hardware Compatibility Matrix
-
-Unlike static configurations, the engine **dynamically adapts** to your host workstation's compute capacity across four distinct performance tiers:
-
-| Performance Tier | Target Hardware | Recommended Backend | GPU Layer Offload | Safe CPU Threads | Context Size | Average Latency |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1: Entry / Integrated** *(Adaptive Low-VRAM)* | Intel UHD / Iris Xe, AMD Vega iGPU, GPUs with $\le$ 2GB VRAM, or 8GB RAM laptops | Vulkan / CPU Adaptive | **10 – 18 layers** *(prevents OOM / driver reset)* | `Math.floor(cores * 0.6)` (max 3-4) | 1024 – 1536 tokens | ~0.9s – 1.4s |
-| **Tier 2: Mainstream / Mid-Range** *(Full Offload)* | AMD Radeon RX 550 / RX 580 (4GB), NVIDIA GTX 1060 / 1650 (4-6GB), RTX 2050 / 3050, Apple M1/M2 base | Vulkan (`ggml-vulkan.dll`) / CUDA (`ggml-cuda.dll`) | **99 layers** *(full GPU offload)* | `cores - 2` (4 to 6 threads) | 2048 tokens | ~0.4s – 0.7s |
-| **Tier 3: Pro / Workstation** *(High-Throughput Turbo)* | NVIDIA RTX 3060 / 4060 / 4070 / 4080 / 4090 (8GB - 24GB), Radeon 6700XT+, Apple M Pro / Max | CUDA (`ggml-cuda.dll`) / Metal | **99 layers** *(full GPU offload + Turbo Batch)* | `cores - 2` (up to 12 threads) | 4096 tokens *(deep DOM analysis)* | ~0.2s – 0.4s |
-| **Tier 4: CPU Fallback / VM** *(AVX2 / Multi-Threading)* | Intel Core / AMD Ryzen (no discrete GPU), GitHub Actions, Cloud VMs, Docker | CPU Multi-Threading | **0 layers** *(pure CPU inference)* | Capped budget *(leaves headroom for OS)* | 1536 tokens | ~1.8s – 3.2s |
-
-### Hardware Detection & Self-Tuning Commands
-
-You don't need to guess which backend or arguments to use. Run the built-in profiling tool:
-
-```bash
-# 1. Inspect your hardware tier and recommended configuration
-npm run detect
-
-# 2. Automatically launch the server tuned for your hardware
-npm run start:auto
-# or on Windows:
-scripts\start-auto.bat
-```
-
-> [!TIP]
-> **Desktop Fluidity Guarantee:** On CPU or hybrid runs, the dynamic detector intentionally leaves 1 to 2 CPU logical cores unassigned. This ensures your operating system, mouse cursor, and browser test automation never freeze or stutter during vision inference.
-
----
-
-## 5. Quickstart Guide
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/Alves404/Web-Vision.git
-cd Web-Vision
-```
-
-### 2. Automated 1-Click Engine & Model Setup
-Install both the matching `llama.cpp` binary and Moondream 2 weights in one step:
-
-* **Windows (PowerShell / NPM):**
-  ```bash
-  npm run setup:all
-  ```
-  *(Or run individually: `npm run setup:engine` followed by `npm run download:models`)*
-
-* **Linux / macOS:**
-  ```bash
-  chmod +x scripts/*.sh
-  ./scripts/setup-engine.sh
-  ./scripts/download-models.sh
-  ```
-
-### 3. Start Local Vision Server with Hardware Auto-Tuning
-Start the server using the adaptive launcher:
-
-```bash
-npm run start:auto
-```
-*(Or double-click `scripts\start-auto.bat` on Windows)*
-
-The local OpenAI-compatible API will automatically listen on `http://127.0.0.1:5001/v1/chat/completions`.
-
-*(Manual startup scripts are also available if you prefer explicit control: `scripts\start-vulkan.bat`, `scripts\start-cuda.bat`, or `scripts\start-cpu.bat`)*
-
-### 4. Run an Inspection Test
-```bash
-node src/vision-bridge.js "sample_screen.png" "Find the login button and state coordinates"
-```
-
----
-
-## 6. Teaching Antigravity & AI Agents
-
-When pairing with **Google Antigravity** or another AI coding assistant, direct the agent to read [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md).
-
-The agent will autonomously:
-1. Iniciar ou conectar ao navegador via Chrome DevTools MCP.
-2. Capturar screenshots via Chrome DevTools MCP (`take_screenshot`).
-3. Executar extração compacta de DOM via `evaluate_script`.
-4. Consultar `src/vision-bridge.js` para obter coordenadas e ações precisas com **zero tokens de imagem em nuvem**.
-5. Disparar ações (`click`, `fill`, `press_key`) com precisão submétrica.
-
-### Instalação e Configuração Rápida do Chrome DevTools MCP
-
-Para habilitar o controle do navegador no **Antigravity IDE** (ou qualquer cliente compatível com MCP):
-1. Certifique-se de ter o **Google Chrome** e o **Node.js 18+** instalados.
-2. Configure o servidor no seu arquivo de ferramentas MCP (`mcp_config.json`):
-   ```json
-   {
-     "mcpServers": {
-       "chrome-devtools": {
-         "command": "npx",
-         "args": [
-           "-y",
-           "chrome-devtools-mcp@latest"
-         ]
-       }
-     }
-   }
-   ```
-*(Ou instale através do marketplace/painel de plugins do Antigravity IDE buscando por `Chrome DevTools`)*.
-
-### Chrome DevTools MCP no Antigravity IDE (Sessão Limpa Sem Login vs. Com Login)
-
-Ao utilizar o **Antigravity IDE** com o plugin Chrome DevTools MCP, você dispõe de dois modos de controle web:
-
-1. **Sessão Limpa / Sem Login (Modo Padrão de QA):**
-   - Ao chamar `new_page("https://site.com")`, o Antigravity IDE abre automaticamente uma janela dedicada e isolada do Chromium com perfil limpo (`--no-first-run`, `--no-default-browser-check`).
-   - Não compartilha logins pessoais, histórico ou cookies, sendo ideal para testes de cadastro, questionários e provas online do zero.
-2. **Sessão com Login / Depuração Ativa (Para páginas com 2FA / SSO):**
-   - Se o teste exigir uma conta corporativa já logada, inicie o Chrome com `--remote-debugging-port=9222 --user-data-dir="C:\chrome-dev-profile"` e faça login manualmente.
-   - O Antigravity IDE se conectará à sessão existente, inspecionando e controlando a aba autenticada sem precisar reinserir credenciais.
-3. **Execução Visual ao Vivo na 2ª Aba (Você Assistindo no Monitor):**
-   - Ao executar `new_page`, o Antigravity abre a atividade na **Segunda Aba** e foca com `select_page`.
-   - Com as funções visuais do `src/qa-task-runner.js` (`highlightAndSelect`), o agente rola a página suavemente até cada pergunta, exibe um contorno fluorescente brilhante na resposta escolhida e mostra um badge HUD em tempo real com ritmo humanizado (350–500ms), permitindo que você assista ao questionário sendo respondido ao vivo na tela.
-
-> [!IMPORTANT]
-> **Regra Anti-Gabarito de Chat:** O Antigravity é instruído a atuar como **Piloto de QA ativo**. Ele é proibido de cuspir as respostas prontas como texto no chat; sua obrigação é clicar fisicamente em cada alternativa no navegador via DevTools para preencher o teste. Consulte o prompt template oficial em [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md#7-prompt-template-recomendado-para-quizzes-e-formulários).
-
-*Consulte o guia completo com tabela de comandos em [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md).*
-
----
-
-## 7. Enterprise QA & Questionnaire Automation
-
-For full end-to-end QA suites, survey testing, dynamic LMS platforms, and certification exam validation, refer to:
-* [`docs/QA_AUTOMATION_PLAYBOOK.md`](docs/QA_AUTOMATION_PLAYBOOK.md)
-
-It contains production-tested patterns for:
-* Multi-stage questionnaire runners.
-* Radio and checkbox state synchronizers.
-* Dynamic step progression and modal confirmation interceptors.
-
----
-
-## 8. AI-Assisted Engineering Notice
+## 7. Aviso de Engenharia Assistida por IA
 
 <p align="center">
   <img src="https://img.shields.io/badge/AI--Assisted-Google_Antigravity-4285F4?style=for-the-badge&logo=google" alt="Google Antigravity">
 </p>
 
-The token-reduction architecture, DOM-fusion synchronization bridge, multi-tier adaptive hardware matrix, and automated installation suite in this repository were engineered through pair programming between the repository author and **Google Antigravity**.
+A arquitetura de redução drástica de tokens, a fusão entre visão computacional local e DOM, a matriz multi-tier adaptativa de hardware e a orquestração do Chrome DevTools MCP foram desenvolvidas em pair programming entre o autor do projeto e o **Google Antigravity**.
 
 ---
 
-## 9. Credits & Authorship
+## 8. Créditos e Autoria
 
-* **Author & Maintainer:** Joao Vitor Alves — **Google Student Ambassador 2026** — [github.com/Alves404](https://github.com/Alves404) (`@Alves404`)
-* **Project Repository:** [github.com/Alves404/Web-Vision](https://github.com/Alves404/Web-Vision)
-* **Underlying Vision Model:** [Moondream 2](https://github.com/vikhyat/moondream) by Vikhyat Korrapati (Apache 2.0)
-* **Local Inference Engine:** [llama.cpp](https://github.com/ggml-org/llama.cpp) by Georgi Gerganov (MIT)
-* **License:** Apache License 2.0. See [LICENSE](LICENSE) for details.
+* **Autor & Mantenedor:** Joao Vitor Alves — **Google Student Ambassador 2026** — [github.com/Alves404](https://github.com/Alves404) (`@Alves404`)
+* **Repositório do Projeto:** [github.com/Alves404/Web-Vision](https://github.com/Alves404/Web-Vision)
+* **Modelo Visual:** [Moondream 2](https://github.com/vikhyat/moondream) por Vikhyat Korrapati (Apache 2.0)
+* **Motor de Inferência Local:** [llama.cpp](https://github.com/ggml-org/llama.cpp) por Georgi Gerganov (MIT)
+* **Licença:** Apache License 2.0. Consulte [LICENSE](LICENSE) para mais detalhes.

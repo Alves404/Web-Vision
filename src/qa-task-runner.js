@@ -271,6 +271,32 @@ function advanceWithVisualFeedback(options = {}) {
 }
 
 /**
+ * Browser-injected function: Waits for dynamic DOM mutations to settle (React/Vue/Moodle loaders)
+ */
+function waitForStableDOM(maxWaitMs = 1200, checkIntervalMs = 150) {
+  return new Promise((resolve) => {
+    let lastDomSize = document.body ? document.body.innerHTML.length : 0;
+    let stableCount = 0;
+    const start = Date.now();
+
+    const interval = setInterval(() => {
+      const currentSize = document.body ? document.body.innerHTML.length : 0;
+      if (currentSize === lastDomSize) {
+        stableCount += 1;
+      } else {
+        stableCount = 0;
+        lastDomSize = currentSize;
+      }
+
+      if (stableCount >= 2 || Date.now() - start >= maxWaitMs) {
+        clearInterval(interval);
+        resolve({ stable: true, elapsedMs: Date.now() - start });
+      }
+    }, checkIntervalMs);
+  });
+}
+
+/**
  * Backward compatibility wrapper for advanceOrConfirmStep
  */
 function advanceOrConfirmStep() {
@@ -281,6 +307,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     showLiveBadge,
     clearLiveBadge,
+    waitForStableDOM,
     inspectFormState,
     highlightAndSelect,
     selectChoice,

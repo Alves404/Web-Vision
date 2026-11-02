@@ -5,6 +5,7 @@
   "main": "src/vision-bridge.js",
   "scripts": {
     "test": "node src/vision-bridge.js --help",
+    "doctor": "node scripts/doctor.js",
     "detect": "node src/hardware-detector.js",
     "start:auto": "node src/hardware-detector.js --launch",
     "setup:engine": "powershell -ExecutionPolicy Bypass -File scripts/setup-engine.ps1",

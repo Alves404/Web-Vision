@@ -200,7 +200,18 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
   try {
     result = await queryRunningServer(resolvedImg, formattedPrompt, options);
   } catch (serverErr) {
-    result = await queryDirectCli(resolvedImg, formattedPrompt, rootDir);
+    try {
+      result = await queryDirectCli(resolvedImg, formattedPrompt, rootDir);
+    } catch (cliErr) {
+      const port = options.port || DEFAULT_PORT;
+      const host = options.host || DEFAULT_HOST;
+      throw new Error(
+        `[ERRO DE CONEXÃO] O servidor Moondream não está ativo em http://${host}:${port}.\n` +
+        `Por favor, inicie o servidor visual antes do teste executando:\n` +
+        `  npm run start:auto   (ou execute: scripts\\start-auto.bat)\n` +
+        `Detalhes: ${serverErr.message}`
+      );
+    }
   }
 
   const matched = matchDomCandidate(result.response, domParsed);
