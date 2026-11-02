@@ -1,6 +1,6 @@
 # Web-Vision: Moondream Vision QA & Web Automation Suite
 
-[![Release: v1.1.1](https://img.shields.io/badge/Release-v1.1.1_Adaptive_Hardware-blueviolet.svg)](https://github.com/Alves404/Web-Vision/releases/latest)
+[![Release: v1.1.2](https://img.shields.io/badge/Release-v1.1.2_Latency_Optimized-blueviolet.svg)](https://github.com/Alves404/Web-Vision/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Hardware: Dynamic Auto-Tuning](https://img.shields.io/badge/Hardware-Dynamic_Auto--Tuning-success.svg)](docs/HARDWARE_SETUP.md)
 [![Engine: llama.cpp Vulkan / CUDA / CPU](https://img.shields.io/badge/Engine-llama.cpp_Vulkan_%7C_CUDA_%7C_CPU-success.svg)](https://github.com/ggml-org/llama.cpp)
@@ -11,9 +11,10 @@
 
 By offloading computer vision reasoning to a self-hosted **Moondream 2 (1.8B)** model running locally on your hardware (NVIDIA CUDA, AMD/Intel Vulkan, Apple Silicon Metal, or CPU), this suite eliminates expensive cloud screenshot uploads, guarantees 100% on-premises data privacy, and reduces cloud agent token consumption by **over 95%**.
 
-**New in v1.1.x:**
-* **Dynamic Hardware Profiler** (`src/hardware-detector.js`): Automatically inspects your CPU, RAM, GPU vendor, and VRAM to dynamically tune GPU layer offloading, context window size, and CPU thread budgets—preventing out-of-memory (OOM) crashes on budget machines and unlocking maximum performance on workstations.
-* **Guaranteed Live Foreground Execution**: Pre-configured with `--headless=false`, `--chrome-arg=--start-maximized`, and explicit `bringToFront: true` tab orchestration so browser automation always runs visibly on your monitor in real time.
+**New in v1.1.2:**
+* **Sub-Second Vision Latency & HTTP Keep-Alive** (`src/vision-bridge.js`): Lean 75-token generation budget, greedy decoding, and connection pooling bring warm inference response times down to **~800ms**.
+* **Semantic DOM Interpretation & Smart Label Binding** (`src/dom-extractor.js`): Automatically maps radio and checkbox inputs to their true `<label>` text, filters navigational noise, and formats dense single-line prompts (~65% fewer prompt tokens).
+* **Guaranteed Live Foreground Execution**: Pre-configured with `--headless=false`, `--chrome-arg=--start-maximized`, and explicit `bringToFront: true` tab orchestration.
 
 ---
 

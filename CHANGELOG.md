@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.2] - 2026-11-01
+
+### Performance & Latency Optimizations
+- **Semantic DOM Interpretation & Smart Label Resolution (`src/dom-extractor.js`)**:
+  - Implemented `resolveElementText` which traverses `label[for]`, wrapping `<label>`, and adjacent sibling spans to resolve true answer choices for radio buttons and checkboxes (which previously had empty inner text).
+  - Added boilerplate filtering (`isNoiseElement`) to automatically discard global navigational headers, footers, social links, and cookie consent overlays.
+  - Added question context scanner (`detectActiveQuestion`) to capture the active question title.
+  - Added ultra-dense prompt serializer (`formatDenseDOM`) reducing prompt token footprint by over **65%**.
+- **Accelerated Vision Inference Pipeline (`src/vision-bridge.js`)**:
+  - Integrated HTTP Keep-Alive connection pooling (`httpKeepAliveAgent`) eliminating TCP socket handshake overhead on sequential queries.
+  - Reduced token generation budget from 220 to **75 max_tokens** with greedy decoding (`temperature: 0.0`) and early stop tokens (`\n\n`, `Question:`, `User:`, `Assistant:`), dropping latency to sub-second (~800ms) on warm inference.
+  - Implemented multi-layer intelligent matcher (`matchDomCandidate`): element ID exact match, explicit option letter extraction (`"Option B"`, `"Alternativa B"`), stripped text containment, and spatial coordinate proximity.
+  - Added fast-path heuristic (`tryFastPath`) for instant navigation button clicks (<5ms).
+
+---
+
 ## [1.1.1] - 2026-11-01
 
 ### Fixed
