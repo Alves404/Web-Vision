@@ -141,27 +141,7 @@ MANDATORY DIRECTIVES:
 ```
 
 ---
-
-## 5. Hardware Compatibility Matrix
-
-The engine inspects your hardware on boot (`src/hardware-detector.js`) and auto-selects the optimal tier:
-
-| Performance Tier | Target Hardware | Recommended Backend | GPU Layer Offload | Safe CPU Threads | Average Latency |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1: Entry / Integrated** | Intel UHD/Iris, AMD Vega, GPUs $\le$ 2GB VRAM, 8GB RAM | Vulkan / CPU Adaptive | **10–18 layers** | 2–3 threads | ~0.9s–1.4s |
-| **Tier 2: Mainstream** | GTX 1060/1650, RX 550/580, RTX 3050, Apple M1/M2 base | Vulkan / CUDA | **99 layers** (Full) | 4–6 threads | ~0.4s–0.7s |
-| **Tier 3: Pro / Workstation** | RTX 3060/4060/4070/4080/4090, Apple M Pro/Max | CUDA / Metal | **99 layers** (Turbo) | Up to 12 threads | ~0.2s–0.4s |
-| **Tier 4: CPU Fallback / VM** | Multi-core CPU without dedicated GPU, Docker, VMs | CPU Multi-Threading | **0 layers** (CPU) | Capped budget | ~1.8s–3.2s |
-
-To inspect your calculated hardware parameters without starting the server:
-```bash
-npm run detect
-```
-For deep benchmarks and configuration details, see [`docs/HARDWARE_SETUP.md`](docs/HARDWARE_SETUP.md).
-
----
-
-## 6. Architecture & Documentation
+## 5. Architecture & Documentation
 
 ### Token-Reduction Architecture
 Instead of sending 2,500-token screenshots to cloud LLM APIs, Web-Vision analyzes the viewport locally on your GPU/CPU with Moondream 2 (0 cloud tokens) and passes an ultra-compact ~50-token coordinate action to Antigravity IDE, achieving **>95% token savings**.
@@ -177,7 +157,7 @@ Instead of sending 2,500-token screenshots to cloud LLM APIs, Web-Vision analyze
 
 ---
 
-## 7. AI-Assisted Engineering Notice
+## 6. AI-Assisted Engineering Notice
 
 <p align="center">
   <img src="https://img.shields.io/badge/AI--Assisted-Google_Antigravity-4285F4?style=for-the-badge&logo=google" alt="Google Antigravity">
@@ -187,7 +167,7 @@ The token-reduction architecture, DOM-fusion synchronization bridge, multi-tier 
 
 ---
 
-## 8. Credits & Authorship
+## 7. Credits & Authorship
 
 * **Author & Maintainer:** Joao Vitor Alves — **Google Student Ambassador 2026** — [github.com/Alves404](https://github.com/Alves404) (`@Alves404`)
 * **Project Repository:** [github.com/Alves404/Web-Vision](https://github.com/Alves404/Web-Vision)
