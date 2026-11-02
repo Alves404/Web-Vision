@@ -1,5 +1,5 @@
 /**
- * Web-Vision Environment Doctor & Pre-flight Diagnostics Tool
+ * Web-Vision Environment Doctor & Pre-Flight Diagnostics Tool
  *
  * Verifies that all prerequisites for live browser automation and local visual
  * inference are properly configured before starting QA tasks or questionnaires.
@@ -90,7 +90,7 @@ function checkMoondreamServer(port = 5001) {
 async function runDiagnostics() {
   console.log(`
 ${cyan}${bold}============================================================================${reset}
-${cyan}${bold}  WEB-VISION: DIAGNÓSTICO DO SISTEMA & PRE-FLIGHT CHECK (Antigravity IDE)${reset}
+${cyan}${bold}  WEB-VISION: ENVIRONMENT DIAGNOSTICS & PRE-FLIGHT CHECK (Antigravity IDE)${reset}
 ${cyan}${bold}============================================================================${reset}
 `);
 
@@ -100,19 +100,19 @@ ${cyan}${bold}==================================================================
   const nodeVer = process.version;
   const major = parseInt(nodeVer.replace(/^v/, '').split('.')[0], 10);
   if (major >= 18) {
-    console.log(` ${green}[OK]${reset} Node.js: ${nodeVer} (Suportado)`);
+    console.log(` ${green}[OK]${reset} Node.js: ${nodeVer} (Supported)`);
   } else {
-    console.log(` ${red}[FALHA]${reset} Node.js: ${nodeVer} (Requer Node.js 18 ou superior)`);
+    console.log(` ${red}[FAIL]${reset} Node.js: ${nodeVer} (Requires Node.js 18 or newer)`);
     allOk = false;
   }
 
   // 2. Google Chrome Installation
   const chromePath = findChromePath();
   if (chromePath) {
-    console.log(` ${green}[OK]${reset} Google Chrome: Encontrado em "${chromePath}"`);
+    console.log(` ${green}[OK]${reset} Google Chrome: Found at "${chromePath}"`);
   } else {
-    console.log(` ${yellow}[AVISO]${reset} Google Chrome: Não localizado no caminho padrão.`);
-    console.log(`         Instale o Chrome em https://google.com/chrome para usar o DevTools MCP.`);
+    console.log(` ${yellow}[WARNING]${reset} Google Chrome: Not found in default paths.`);
+    console.log(`           Install Google Chrome from https://google.com/chrome for DevTools MCP.`);
     allOk = false;
   }
 
@@ -120,10 +120,10 @@ ${cyan}${bold}==================================================================
   const isWin = os.platform() === 'win32';
   const engineExe = path.join(PROJECT_ROOT, 'engine', isWin ? 'llama-server.exe' : 'llama-server');
   if (fs.existsSync(engineExe)) {
-    console.log(` ${green}[OK]${reset} Motor llama.cpp: ${isWin ? 'llama-server.exe' : 'llama-server'} pronto em engine/`);
+    console.log(` ${green}[OK]${reset} llama.cpp Engine: ${isWin ? 'llama-server.exe' : 'llama-server'} ready in engine/`);
   } else {
-    console.log(` ${yellow}[AVISO]${reset} Motor llama.cpp: Binário não encontrado em engine/.`);
-    console.log(`         Execute: ${bold}npm run setup:engine${reset} para baixar automaticamente.`);
+    console.log(` ${yellow}[WARNING]${reset} llama.cpp Engine: Executable not found in engine/.`);
+    console.log(`           Run: ${bold}npm run setup:engine${reset} to install automatically.`);
     allOk = false;
   }
 
@@ -136,27 +136,27 @@ ${cyan}${bold}==================================================================
   const hasVisionProjector = fs.existsSync(mmprojFile);
 
   if (hasTextModel && hasVisionProjector) {
-    console.log(` ${green}[OK]${reset} Modelos Moondream 2: Pesos visuais encontrados em models/`);
+    console.log(` ${green}[OK]${reset} Moondream 2 Models: Vision model weights found in models/`);
   } else {
-    console.log(` ${yellow}[AVISO]${reset} Modelos Moondream 2: Faltando arquivos em models/.`);
-    console.log(`         Execute: ${bold}npm run download:models${reset} para baixar.`);
+    console.log(` ${yellow}[WARNING]${reset} Moondream 2 Models: Missing weights in models/.`);
+    console.log(`           Run: ${bold}npm run download:models${reset} to download.`);
     allOk = false;
   }
 
   // 5. Moondream Local Server Status (Port 5001)
   const serverCheck = await checkMoondreamServer(5001);
   if (serverCheck.running) {
-    console.log(` ${green}[OK]${reset} Servidor Moondream Local: Ativo e respondendo em http://127.0.0.1:5001`);
+    console.log(` ${green}[OK]${reset} Local Moondream Server: Active and listening at http://127.0.0.1:5001`);
   } else {
-    console.log(` ${yellow}[INFO]${reset} Servidor Moondream Local: Não detectado na porta 5001.`);
-    console.log(`        Para ligar o servidor visual, execute: ${bold}npm run start:auto${reset} (ou scripts\\start-auto.bat)`);
+    console.log(` ${yellow}[INFO]${reset} Local Moondream Server: Not currently listening on port 5001.`);
+    console.log(`        Start the visual server with: ${bold}npm run start:auto${reset} (or scripts\\start-auto.bat)`);
   }
 
   console.log(`\n${cyan}----------------------------------------------------------------------------${reset}`);
   if (allOk) {
-    console.log(`${green}${bold}Pronto! Seu ambiente tem todos os pré-requisitos para execução ao vivo no Antigravity IDE.${reset}`);
+    console.log(`${green}${bold}Ready! Your environment meets all prerequisites for live execution in Antigravity IDE.${reset}`);
   } else {
-    console.log(`${yellow}${bold}Dica: Rode "npm run setup:all" para baixar o engine e os modelos automaticamente.${reset}`);
+    console.log(`${yellow}${bold}Recommendation: Run "npm run setup:all" to download the engine and model weights automatically.${reset}`);
   }
   console.log(`${cyan}============================================================================${reset}\n`);
 }
