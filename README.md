@@ -2,7 +2,7 @@
 
 [![Release: v1.1.0](https://img.shields.io/badge/Release-v1.1.0_Adaptive_Hardware-blueviolet.svg)](https://github.com/Alves404/Web-Vision/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Hardware: Dynamic Auto-Tuning](https://img.shields.io/badge/Hardware-Dynamic_Auto--Tuning-success.svg)](#5-hardware-compatibility-matrix)
+[![Hardware: Dynamic Auto-Tuning](https://img.shields.io/badge/Hardware-Dynamic_Auto--Tuning-success.svg)](docs/HARDWARE_SETUP.md)
 [![Engine: llama.cpp Vulkan / CUDA / CPU](https://img.shields.io/badge/Engine-llama.cpp_Vulkan_%7C_CUDA_%7C_CPU-success.svg)](https://github.com/ggml-org/llama.cpp)
 [![Model: Moondream 2](https://img.shields.io/badge/Model-Moondream_2_(1.8B)-orange.svg)](https://github.com/vikhyat/moondream)
 [![Stack: Node.js 18+](https://img.shields.io/badge/Stack-Node.js_18+-informational.svg)](src/)
@@ -31,10 +31,9 @@ By offloading computer vision reasoning to a self-hosted **Moondream 2 (1.8B)** 
 2. [Prerequisites & System Requirements](#2-prerequisites--system-requirements)
 3. [Installation & Autonomous Setup](#3-installation--autonomous-setup)
 4. [Live Automation Workflow](#4-live-automation-workflow)
-5. [Hardware Compatibility Matrix](#5-hardware-compatibility-matrix)
-6. [Architecture & Documentation](#6-architecture--documentation)
-7. [AI-Assisted Engineering Notice](#7-ai-assisted-engineering-notice)
-8. [Credits & Authorship](#8-credits--authorship)
+5. [Architecture & Documentation](#5-architecture--documentation)
+6. [AI-Assisted Engineering Notice](#6-ai-assisted-engineering-notice)
+7. [Credits & Authorship](#7-credits--authorship)
 
 ---
 
