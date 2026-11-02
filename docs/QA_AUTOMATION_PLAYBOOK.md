@@ -29,7 +29,7 @@ Use `src/qa-task-runner.js` to inspect standard form structures:
 
 ```javascript
 // Injected into page via evaluate_script:
-(() => {
+() => {
   const containers = Array.from(document.querySelectorAll('.question, fieldset, .form-group, [role="radiogroup"]'));
   return containers.map((c, idx) => ({
     questionIndex: idx,
@@ -40,87 +40,40 @@ Use `src/qa-task-runner.js` to inspect standard form structures:
       text: opt.innerText.trim()
     }))
   }));
-})();
+}
 ```
 
 ### Pattern B: Selecting Choices with Smooth Scroll & Glowing Highlight (Live View)
-When running automated QA where a human engineer or user is watching the screen, instant jumps can be jarring and hard to follow. Use `highlightAndSelect` from `src/qa-task-runner.js`:
+When running automated QA where a human engineer or user is watching the screen, instant jumps can be jarring and hard to follow. Inject `src/qa-task-runner.js` via `evaluate_script({ pageId, sourcePath: "./src/qa-task-runner.js", format: "script" })` and invoke `window.highlightAndSelect`:
 
 ```javascript
-// Smoothly scrolls to target, adds luminous highlight, shows live HUD badge, and dispatches events
-function highlightAndSelect(elementId, coordinateX, coordinateY, options = {}) {
-  const visualDelayMs = options.visualDelayMs || 350;
-  const highlightColor = options.highlightColor || '#10b981';
-  
-  let target = elementId ? document.getElementById(elementId) : document.elementFromPoint(coordinateX, coordinateY);
-  if (!target) return false;
-
-  const highlightBox = target.closest('label') || target.parentElement || target;
-  
-  // 1. Smooth scroll to center of screen
-  highlightBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  
-  // 2. Glowing pulse outline
-  highlightBox.style.outline = `3px solid ${highlightColor}`;
-  highlightBox.style.boxShadow = `0 0 18px ${highlightColor}`;
-
-  // 3. Dispatch selection
-  if (target.tagName === 'INPUT') target.checked = true;
-  target.dispatchEvent(new Event('input', { bubbles: true }));
-  target.dispatchEvent(new Event('change', { bubbles: true }));
-  target.click();
-
-  // 4. Restore after user-visible delay
-  setTimeout(() => {
-    highlightBox.style.outline = '';
-    highlightBox.style.boxShadow = '';
-  }, visualDelayMs);
-
-  return true;
-}
+// Smoothly scrolls to target, adds luminous highlight, and dispatches events
+() => window.highlightAndSelect("option-id", 640, 420, {
+  visualDelayMs: 250,
+  highlightColor: "#10b981"
+})
 ```
 
 ### Pattern C: Modal Confirmation & Final Submission
-In many multi-stage questionnaires, clicking "Submit" opens an asynchronous confirmation modal. Use `advanceWithVisualFeedback`:
+In many multi-stage questionnaires, clicking "Submit" opens an asynchronous confirmation modal. Invoke `window.advanceWithVisualFeedback`:
 
 ```javascript
-function advanceWithVisualFeedback() {
-  const modalConfirmBtn = document.querySelector(
-    '.modal.show button.btn-primary, [role="dialog"] button.btn-primary, input[id*="confirmyes"]'
-  );
-  if (modalConfirmBtn) {
-    modalConfirmBtn.style.outline = '3px solid #f59e0b';
-    modalConfirmBtn.click();
-    return { status: 'modal_confirmed' };
-  }
-
-  const nextBtn = Array.from(document.querySelectorAll('button, input[type="submit"], a.btn')).find(b => 
-    /NEXT|AVANÇAR|SUBMIT|ENVIAR|FINISH|PROXIMO/i.test(b.innerText || b.value || '')
-  );
-  if (nextBtn) {
-    nextBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    nextBtn.style.outline = '3px solid #3b82f6';
-    nextBtn.click();
-    return { status: 'button_clicked' };
-  }
-
-  return { status: 'no_target_found' };
-}
+() => window.advanceWithVisualFeedback({ visualDelayMs: 350 })
 ```
 
-### Pattern D: Multi-Tab Second Tab Orchestration
+### Pattern D: Foreground Tab Orchestration (Never Background)
 When launching tasks in Antigravity IDE:
-1. `new_page("https://target-portal.com")` opens **Tab 2** (completely clean session, no Google/personal login).
-2. `select_page(tab2Id)` brings **Tab 2** into foreground focus on the user's active monitor so they can watch live.
+1. `new_page({ url: "https://target-portal.com", background: false })` opens the target page in a visible tab.
+2. `select_page({ pageId: newPageId, bringToFront: true })` immediately forces the tab and Chrome window into foreground focus on the user's active monitor so they can watch live (never hidden in the background).
 3. As the visual QA runner loops through questions, the user observes the smooth scrolling, fluorescent green borders highlighting selected options, and automated progression in real time.
 
 ---
 
-## 4. Headless Testing Pipeline Integration
+## 4. Automated Testing Pipeline Integration
 This architecture integrates cleanly into continuous integration (CI) or automated test suites:
 
 ```text
-[CI / Headless Chrome]
+[Chrome DevTools MCP Browser]
          │
          ├──> Take Viewport Snapshot (take_screenshot)
          ├──> Run Compact DOM Extraction (evaluate_script)

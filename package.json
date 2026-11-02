@@ -1,6 +1,6 @@
 {
   "name": "web-vision",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Hardware-adaptive, token-optimized local visual AI bridge and DOM-fusion automation engine for web testing, QA questionnaires, and browser tasks.",
   "main": "src/vision-bridge.js",
   "scripts": {

@@ -60,6 +60,10 @@ function extractCompactDOM(maxElements = 30) {
   return results;
 }
 
+if (typeof window !== 'undefined') {
+  window.extractCompactDOM = extractCompactDOM;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { extractCompactDOM };
 }

@@ -5,7 +5,7 @@
  * for QA engineers and autonomous agents to automate:
  * - Multi-step wizards and registration funnels
  * - Dynamic surveys and questionnaire assessments
- * - Enterprise form filling with real-time visual feedback (Tab 2 Live View)
+ * - Enterprise form filling with real-time visual feedback (Foreground Live View)
  * - Modal confirmations and state progression
  *
  * Can be injected via Chrome DevTools MCP (evaluate_script) or test frameworks.
@@ -14,62 +14,10 @@
 'use strict';
 
 /**
- * Browser-injected function: Displays a floating real-time status HUD badge on screen
+ * No-op stubs preserved for backward compatibility (HUD overlay removed to avoid
+ * DOM mutation delays and visual noise during Moondream screenshot capture).
  */
-function showLiveBadge(text, color = '#10b981', durationMs = 2500) {
-  const BADGE_ID = 'web-vision-live-hud';
-  let badge = document.getElementById(BADGE_ID);
-
-  if (!badge) {
-    badge = document.createElement('div');
-    badge.id = BADGE_ID;
-    badge.style.cssText = `
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      z-index: 2147483647;
-      padding: 10px 16px;
-      border-radius: 8px;
-      background: rgba(15, 23, 42, 0.94);
-      backdrop-filter: blur(8px);
-      color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.2px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-      pointer-events: none;
-      transition: opacity 0.3s ease, transform 0.3s ease;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    `;
-    document.body.appendChild(badge);
-  }
-
-  badge.style.borderColor = color;
-  badge.style.border = `2px solid ${color}`;
-  badge.innerHTML = `<span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${color}; box-shadow:0 0 8px ${color};"></span> ${text}`;
-  badge.style.opacity = '1';
-  badge.style.transform = 'translateY(0)';
-
-  if (window._wvBadgeTimer) {
-    clearTimeout(window._wvBadgeTimer);
-  }
-
-  if (durationMs > 0) {
-    window._wvBadgeTimer = setTimeout(() => {
-      if (badge) {
-        badge.style.opacity = '0';
-        badge.style.transform = 'translateY(-6px)';
-      }
-    }, durationMs);
-  }
-}
-
-/**
- * Browser-injected function: Removes the floating HUD badge
- */
+function showLiveBadge() {}
 function clearLiveBadge() {
   const badge = document.getElementById('web-vision-live-hud');
   if (badge) {
@@ -114,7 +62,7 @@ function inspectFormState() {
   const buttons = Array.from(document.querySelectorAll('button, input[type="submit"], input[type="button"], a.btn'));
   const nextBtn = buttons.find((b) => {
     const text = (b.innerText || b.value || '').toUpperCase();
-    return text.includes('NEXT') || text.includes('AVANÇAR') || text.includes('PROXIMO') || text.includes('CONTINUE');
+    return text.includes('NEXT') || text.includes('AVANÇAR') || text.includes('PROXIMO') || text.includes('PRÓXIMO') || text.includes('CONTINUE');
   });
 
   const submitBtn = buttons.find((b) => {
@@ -134,12 +82,15 @@ function inspectFormState() {
 
 /**
  * Browser-injected function: Selects a choice with smooth scroll and visual glowing highlight
- * Allows the user watching the screen to see exactly what option was answered.
+ * Allows the user watching the screen to see exactly what option was answered without HUD overlays.
  */
 function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
-  const visualDelayMs = options.visualDelayMs !== undefined ? options.visualDelayMs : 350;
+  const visualDelayMs = options.visualDelayMs !== undefined ? options.visualDelayMs : 250;
   const highlightColor = options.highlightColor || '#10b981';
-  const label = options.label || 'Opção';
+
+  try {
+    window.focus();
+  } catch (e) {}
 
   let target = null;
   let method = 'none';
@@ -161,27 +112,24 @@ function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
   // Find container or label for broader highlight if element is a small radio button
   const highlightBox = target.closest('label') || target.parentElement || target;
 
-  // 1. Smooth scroll element into view so the user clearly sees it
+  // 1. Scroll element into view so the user clearly sees it
   try {
     highlightBox.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
   } catch (e) {
     highlightBox.scrollIntoView(true);
   }
 
-  // 2. Apply temporary luminous highlight
+  // 2. Apply temporary luminous highlight on the element itself
   const origOutline = highlightBox.style.outline;
   const origBoxShadow = highlightBox.style.boxShadow;
   const origTransition = highlightBox.style.transition;
 
-  highlightBox.style.transition = 'all 0.2s ease-in-out';
+  highlightBox.style.transition = 'outline 0.15s ease-in-out, box-shadow 0.15s ease-in-out';
   highlightBox.style.outline = `3px solid ${highlightColor}`;
-  highlightBox.style.boxShadow = `0 0 18px ${highlightColor}`;
+  highlightBox.style.boxShadow = `0 0 14px ${highlightColor}`;
   highlightBox.style.borderRadius = '4px';
 
-  // 3. Display live HUD badge
-  showLiveBadge(`Respondendo: ${label}`, highlightColor, visualDelayMs + 1000);
-
-  // 4. Mark checked and dispatch events
+  // 3. Mark checked and dispatch events immediately
   if (target.tagName === 'INPUT' && (target.type === 'radio' || target.type === 'checkbox')) {
     target.checked = true;
   }
@@ -189,7 +137,7 @@ function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
   target.dispatchEvent(new Event('change', { bubbles: true }));
   target.click();
 
-  // 5. Clean up visual highlight
+  // 4. Clean up visual highlight quickly so next screenshot is clean
   setTimeout(() => {
     try {
       highlightBox.style.outline = origOutline;
@@ -198,7 +146,7 @@ function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
     } catch (e) {
       // Ignore cleanup error if DOM detached
     }
-  }, Math.max(visualDelayMs, 300));
+  }, Math.max(visualDelayMs, 200));
 
   return {
     ok: true,
@@ -219,19 +167,17 @@ function selectChoice(inputId, coordinateX, coordinateY) {
 }
 
 /**
- * Browser-injected function: Advances or confirms step with visual feedback
+ * Browser-injected function: Advances or confirms step with lightweight visual outline
  */
 function advanceWithVisualFeedback(options = {}) {
-  const visualDelayMs = options.visualDelayMs !== undefined ? options.visualDelayMs : 300;
+  const visualDelayMs = options.visualDelayMs !== undefined ? options.visualDelayMs : 200;
 
   // 1. Check for open confirmation modal first
   const confirmBtn = document.querySelector(
     '.modal.show button.btn-primary, .modal.fade.in button.btn-primary, [role="dialog"] button.btn-primary, input[id^="id_yuiconfirmyes"], button.btn-confirm'
   );
   if (confirmBtn) {
-    showLiveBadge('Confirmando modal de envio...', '#f59e0b', 2000);
     confirmBtn.style.outline = '3px solid #f59e0b';
-    confirmBtn.style.boxShadow = '0 0 16px #f59e0b';
     confirmBtn.click();
     return { status: 'modal_confirmed', label: confirmBtn.innerText || confirmBtn.value };
   }
@@ -246,13 +192,13 @@ function advanceWithVisualFeedback(options = {}) {
       text.includes('SUBMIT') ||
       text.includes('ENVIAR') ||
       text.includes('FINISH') ||
-      text.includes('PROXIMO')
+      text.includes('PROXIMO') ||
+      text.includes('PRÓXIMO')
     );
   });
 
   if (targetBtn) {
     const label = (targetBtn.innerText || targetBtn.value).trim();
-    showLiveBadge(`Avançando: ${label}`, '#3b82f6', 2000);
 
     try {
       targetBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -261,10 +207,8 @@ function advanceWithVisualFeedback(options = {}) {
     }
 
     targetBtn.style.outline = '3px solid #3b82f6';
-    targetBtn.style.boxShadow = '0 0 16px #3b82f6';
-
     targetBtn.click();
-    return { status: 'button_clicked', label };
+    return { status: 'button_clicked', label, visualDelayMs };
   }
 
   return { status: 'no_target_found' };
@@ -301,6 +245,19 @@ function waitForStableDOM(maxWaitMs = 1200, checkIntervalMs = 150) {
  */
 function advanceOrConfirmStep() {
   return advanceWithVisualFeedback();
+}
+
+if (typeof window !== 'undefined') {
+  Object.assign(window, {
+    showLiveBadge,
+    clearLiveBadge,
+    waitForStableDOM,
+    inspectFormState,
+    highlightAndSelect,
+    selectChoice,
+    advanceWithVisualFeedback,
+    advanceOrConfirmStep
+  });
 }
 
 if (typeof module !== 'undefined' && module.exports) {

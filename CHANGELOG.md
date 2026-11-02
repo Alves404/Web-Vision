@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.1] - 2026-11-01
+
+### Fixed
+- **Guaranteed Foreground Browser Visibility (Anti-Background Fix)**:
+  - Updated `mcp_config.json`, `.mcp.json`, and `scripts/setup-mcp.js` to include `--headless=false` and `--chrome-arg=--start-maximized` so Chrome DevTools MCP never launches minimized or hidden in the background.
+  - Updated `.agents/skills/web-vision/SKILL.md`, `AGENTS.md`, `README.md`, `docs/ANTIGRAVITY_INTEGRATION.md`, and `docs/QA_AUTOMATION_PLAYBOOK.md` to enforce explicit MCP tool parameters: `new_page({ url, background: false })` followed immediately by `select_page({ pageId, bringToFront: true })`.
+  - Removed ambiguous prompt phrasing (`"without login"`) that caused AI assistants to misinterpret tasks as headless/isolated background runs.
+- **Browser `window` Scope Binding & HUD Overlay Removal (`src/qa-task-runner.js` & `src/dom-extractor.js`)**:
+  - Removed the floating status HUD overlay (`#web-vision-live-hud` / `"Respondendo: ..."`) from the browser DOM so it no longer triggers extra DOM mutations, `backdrop-filter` composite lag, or visual text pollution inside Moondream 2 screenshots.
+  - Attached `extractCompactDOM`, `highlightAndSelect`, `advanceWithVisualFeedback`, `inspectFormState`, and `waitForStableDOM` directly to `window` when injected into a page via `evaluate_script`.
+- **Global Antigravity Skill & Plugin Synchronization (`scripts/setup-mcp.js` & `scripts/doctor.js`)**:
+  - `npm run setup:mcp` (and `npm run setup:all`) now automatically syncs `.agents/skills/web-vision/SKILL.md` to `~/.agents/skills/web-vision/SKILL.md` and updates `~/.gemini/config/plugins/chrome-devtools-plugin/mcp_config.json` (when present) so the protocol works from any workspace directory.
+  - `npm run doctor` now verifies foreground MCP flags and global skill installation.
+- **PowerShell Download Acceleration (`scripts/download-models.ps1` & `scripts/setup-engine.ps1`)**:
+  - Added `$ProgressPreference = "SilentlyContinue"` to eliminate PowerShell's console progress bar bottleneck during `Invoke-WebRequest`, accelerating 1.8 GB GGUF model downloads by over 10x on Windows.
+
+---
+
 ## [1.1.0] - 2026-11-01
 
 ### Added

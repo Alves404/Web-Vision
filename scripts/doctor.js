@@ -143,17 +143,35 @@ ${cyan}${bold}==================================================================
     allOk = false;
   }
 
-  // 5. Chrome DevTools MCP Configuration
-  const hasMcp = fs.existsSync(path.join(PROJECT_ROOT, 'mcp_config.json')) || fs.existsSync(path.join(PROJECT_ROOT, '.mcp.json'));
+  // 5. Chrome DevTools MCP Configuration & Foreground Flags
+  const mcpPath = path.join(PROJECT_ROOT, 'mcp_config.json');
+  const dotMcpPath = path.join(PROJECT_ROOT, '.mcp.json');
+  const hasMcp = fs.existsSync(mcpPath) || fs.existsSync(dotMcpPath);
   if (hasMcp) {
-    console.log(` ${green}[OK]${reset} DevTools MCP Config: mcp_config.json detected for Antigravity IDE`);
+    const rawMcp = fs.readFileSync(fs.existsSync(mcpPath) ? mcpPath : dotMcpPath, 'utf8');
+    const isForegroundConfigured = rawMcp.includes('--start-maximized') && rawMcp.includes('--headless=false');
+    if (isForegroundConfigured) {
+      console.log(` ${green}[OK]${reset} DevTools MCP Config: Configured with visible maximized foreground mode`);
+    } else {
+      console.log(` ${yellow}[WARNING]${reset} DevTools MCP Config: Missing foreground maximized flags.`);
+      console.log(`           Run: ${bold}npm run setup:mcp${reset} to enable visible maximized window mode.`);
+      allOk = false;
+    }
   } else {
     console.log(` ${yellow}[WARNING]${reset} DevTools MCP Config: Missing in repository root.`);
     console.log(`           Run: ${bold}npm run setup:mcp${reset} to configure automatically.`);
     allOk = false;
   }
 
-  // 6. Moondream Local Server Status (Port 5001)
+  // 6. Global Skill Sync Check
+  const globalSkillPath = path.join(os.homedir(), '.agents', 'skills', 'web-vision', 'SKILL.md');
+  if (fs.existsSync(globalSkillPath)) {
+    console.log(` ${green}[OK]${reset} Antigravity Skill: Synced globally at "${globalSkillPath}"`);
+  } else {
+    console.log(` ${yellow}[INFO]${reset} Antigravity Skill: Global skill not yet synced (Run: ${bold}npm run setup:mcp${reset})`);
+  }
+
+  // 7. Moondream Local Server Status (Port 5001)
   const serverCheck = await checkMoondreamServer(5001);
   if (serverCheck.running) {
     console.log(` ${green}[OK]${reset} Local Moondream Server: Active and listening at http://127.0.0.1:5001`);
@@ -166,7 +184,7 @@ ${cyan}${bold}==================================================================
   if (allOk) {
     console.log(`${green}${bold}Ready! Your environment meets all prerequisites for live execution in Antigravity IDE.${reset}`);
   } else {
-    console.log(`${yellow}${bold}Recommendation: Run "npm run setup:all" to download the engine and model weights automatically.${reset}`);
+    console.log(`${yellow}${bold}Recommendation: Run "npm run setup:all" to configure MCP, engine, and models automatically.${reset}`);
   }
   console.log(`${cyan}============================================================================${reset}\n`);
 }

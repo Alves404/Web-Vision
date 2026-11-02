@@ -1,6 +1,6 @@
 # Web-Vision: Moondream Vision QA & Web Automation Suite
 
-[![Release: v1.1.0](https://img.shields.io/badge/Release-v1.1.0_Adaptive_Hardware-blueviolet.svg)](https://github.com/Alves404/Web-Vision/releases/latest)
+[![Release: v1.1.1](https://img.shields.io/badge/Release-v1.1.1_Adaptive_Hardware-blueviolet.svg)](https://github.com/Alves404/Web-Vision/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Hardware: Dynamic Auto-Tuning](https://img.shields.io/badge/Hardware-Dynamic_Auto--Tuning-success.svg)](docs/HARDWARE_SETUP.md)
 [![Engine: llama.cpp Vulkan / CUDA / CPU](https://img.shields.io/badge/Engine-llama.cpp_Vulkan_%7C_CUDA_%7C_CPU-success.svg)](https://github.com/ggml-org/llama.cpp)
@@ -11,13 +11,15 @@
 
 By offloading computer vision reasoning to a self-hosted **Moondream 2 (1.8B)** model running locally on your hardware (NVIDIA CUDA, AMD/Intel Vulkan, Apple Silicon Metal, or CPU), this suite eliminates expensive cloud screenshot uploads, guarantees 100% on-premises data privacy, and reduces cloud agent token consumption by **over 95%**.
 
-**New in v1.1.0:** The engine features a **Dynamic Hardware Profiler** (`src/hardware-detector.js`) that automatically inspects your CPU, RAM, GPU vendor, and VRAM to dynamically tune GPU layer offloading, context window size, and CPU thread budgets—preventing out-of-memory (OOM) crashes on budget machines and unlocking maximum performance on workstations.
+**New in v1.1.x:**
+* **Dynamic Hardware Profiler** (`src/hardware-detector.js`): Automatically inspects your CPU, RAM, GPU vendor, and VRAM to dynamically tune GPU layer offloading, context window size, and CPU thread budgets—preventing out-of-memory (OOM) crashes on budget machines and unlocking maximum performance on workstations.
+* **Guaranteed Live Foreground Execution**: Pre-configured with `--headless=false`, `--chrome-arg=--start-maximized`, and explicit `bringToFront: true` tab orchestration so browser automation always runs visibly on your monitor in real time.
 
 ---
 
 ## Direct Download & Documentation
 
-* **Download Starter Package (v1.1.0 ZIP):** [web-vision-v1.1.0.zip](https://github.com/Alves404/Web-Vision/releases/latest)
+* **Download Starter Package:** [Latest Release](https://github.com/Alves404/Web-Vision/releases/latest)
 * **Release Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
 * **AI Agent Integration Protocol:** [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md)
 * **QA & Questionnaire Playbook:** [`docs/QA_AUTOMATION_PLAYBOOK.md`](docs/QA_AUTOMATION_PLAYBOOK.md)
@@ -39,11 +41,11 @@ By offloading computer vision reasoning to a self-hosted **Moondream 2 (1.8B)** 
 
 ## 1. What is Web-Vision? (Plain-English Overview)
 
-Think of **Web-Vision** as an intelligent visual co-pilot that sits next to you, opens Google Chrome, reads your screen using its own local eyes, and clicks buttons, radio choices, and input fields on your behalf—while **you watch the entire activity being answered live on your monitor**.
+Think of **Web-Vision** as an intelligent visual co-pilot that sits next to you, opens Google Chrome in a maximized foreground window on your monitor, reads your screen using its own local eyes, and clicks buttons, radio choices, and input fields on your behalf—while **you watch the entire activity being answered live on your screen**.
 
 Web-Vision solves a fundamental problem in modern AI browser automation:
 * **The Traditional Cloud Bottleneck:** Standard AI agents take high-resolution screenshots and broadcast them to third-party cloud APIs (such as GPT-4o or Claude 3.5 Sonnet). Each screenshot consumes 1,500 to 3,000+ vision tokens. A 50-step end-to-end questionnaire or testing suite easily burns **100,000 to 150,000 cloud tokens** per run, costing substantial API dollars, depleting account quotas, and exposing private mockups.
-* **The Web-Vision Web Solution:** We embed an ultra-lightweight vision model (**Moondream 2**, ~1.8B parameters) running **100% locally on your computer's GPU or CPU**. It inspects your viewport in under 0.6 seconds at zero cloud cost, never broadcasts screen captures to external servers, and sends only an ultra-compact (~50 tokens) coordinate action JSON to your cloud assistant (such as **Google Antigravity**).
+* **The Web-Vision Solution:** We embed an ultra-lightweight vision model (**Moondream 2**, ~1.8B parameters) running **100% locally on your computer's GPU or CPU**. It inspects your viewport in under 0.6 seconds at zero cloud cost, never broadcasts screen captures to external servers, and sends only an ultra-compact (~50 tokens) coordinate action JSON to your cloud assistant (such as **Google Antigravity**).
 * **Real Savings:** Achieves **over 95% reduction in cloud token consumption** while unlocking sub-second visual reasoning with strict data confidentiality.
 
 ---
@@ -68,8 +70,8 @@ git clone https://github.com/Alves404/Web-Vision.git
 cd Web-Vision
 ```
 
-### Step 2: 1-Click Autonomous Setup (MCP + Engine + Models)
-Web-Vision is completely autonomous out-of-the-box. The repository comes pre-bundled with `mcp_config.json`, `.mcp.json`, and `.agents/skills/web-vision/SKILL.md`. Antigravity IDE automatically discovers and loads the Chrome DevTools MCP and Web-Vision agent rules as soon as you open this workspace.
+### Step 2: 1-Click Autonomous Setup (MCP + Skill + Engine + Models)
+Web-Vision is completely autonomous out-of-the-box. The repository comes pre-bundled with `mcp_config.json`, `.mcp.json`, and `.agents/skills/web-vision/SKILL.md`.
 
 Run the all-in-one setup command:
 
@@ -81,12 +83,13 @@ Run the all-in-one setup command:
 * **Linux / macOS:**
   ```bash
   chmod +x scripts/*.sh
+  node scripts/setup-mcp.js
   ./scripts/setup-engine.sh
   ./scripts/download-models.sh
   ```
 
 This single command:
-1. Verifies and activates Chrome DevTools MCP (`chrome-devtools-mcp@latest`) with zero manual JSON editing.
+1. Configures Chrome DevTools MCP (`chrome-devtools-mcp@latest`) with visible maximized foreground flags (`--headless=false`, `--chrome-arg=--start-maximized`) and syncs the global Antigravity `web-vision` skill (`~/.agents/skills/web-vision/SKILL.md`).
 2. Dynamically detects your hardware (NVIDIA CUDA, AMD/Intel Vulkan, or CPU) and downloads the matching `llama.cpp` inference binary into `engine/`.
 3. Downloads the Moondream 2 vision weights into `models/`.
 
@@ -100,8 +103,9 @@ npm run doctor
 The diagnostics tool checks:
 * Node.js version (v18+)
 * Google Chrome installation path
-* Chrome DevTools MCP configuration (`mcp_config.json`)
-* llama.cpp engine binary in `engine/`
+* Chrome DevTools MCP foreground configuration (`mcp_config.json`)
+* Global Antigravity `web-vision` skill synchronization
+* `llama.cpp` engine binary in `engine/`
 * Model weights in `models/`
 * Local server status on port 5001
 
@@ -120,23 +124,43 @@ Web-Vision coordinates local vision with Antigravity IDE to answer web quizzes, 
 
 2. **Execute in Antigravity IDE:**
    In the Antigravity IDE chat, instruct the assistant to execute your web task. The agent autonomously:
-   * Opens the target URL in a clean **Second Tab (Tab 2)** without login via Chrome DevTools MCP (`new_page` and `select_page`).
+   * Opens the target URL in a visible foreground tab via Chrome DevTools MCP (`new_page({ url, background: false })`) and immediately brings it to the front of your screen (`select_page({ pageId, bringToFront: true })`).
    * Queries Moondream 2 locally in ~0.6s at zero cloud token cost.
    * Smoothly scrolls and highlights each choice with a glowing fluorescent green outline (`highlightAndSelect`), clicking choices live on-screen with natural human pacing.
    * Intercepts modals and advances through questions automatically (`advanceWithVisualFeedback`).
 
-### Recommended Prompt Template
-Copy and paste this prompt into the Antigravity IDE chat when testing questionnaires, forms, or quizzes:
+### Recommended Prompt Template (Português — Recomendado)
+Copie e cole este prompt no chat do Antigravity IDE para garantir que a janela do Chrome abra visível em primeiro plano na sua tela e você acompanhe tudo ao vivo:
 
+```text
+Atue como Piloto de Automação Visual executando o protocolo Web-Vision.
+Complete o questionário na URL: [INSIRA_A_URL_AQUI]
+
+DIRETIVAS OBRIGATÓRIAS DE VISIBILIDADE EM PRIMEIRO PLANO:
+1. É PROIBIDO rodar em modo oculto, headless ou em segundo plano.
+2. Abra a página usando `new_page({ url: "...", background: false })` e, IMEDIATAMENTE em seguida, execute `select_page({ pageId, bringToFront: true })` para trazer a aba e a janela do Chrome para a frente da minha tela.
+3. NÃO escreva as respostas ou gabarito no chat.
+4. Injete `src/qa-task-runner.js` e `src/dom-extractor.js` na aba ativa e, para cada questão:
+   - Consulte o Moondream 2 local via `node src/vision-bridge.js`.
+   - Clique fisicamente na alternativa na tela usando `window.highlightAndSelect` (com contorno verde fluorescente) para que eu assista à marcação ao vivo no monitor.
+   - Avance usando `window.advanceWithVisualFeedback`.
+5. Envie apenas logs curtos de 1 linha no chat por questão respondida.
+```
+
+### Recommended Prompt Template (English)
 ```text
 Act as an Autonomous QA Engineer executing the Web-Vision protocol.
 Complete the questionnaire at: [INSERT_URL_HERE]
 
-MANDATORY DIRECTIVES:
-1. Open the page in Tab 2 without login and bring it into foreground focus.
-2. DO NOT write answers into the chat transcript.
-3. For each question: query local Moondream 2 via src/vision-bridge.js, physically click choices using highlightAndSelect so I can watch them selected live, and advance using advanceWithVisualFeedback.
-4. Output only concise single-line progress logs per question.
+MANDATORY FOREGROUND VISIBILITY DIRECTIVES:
+1. NEVER run in headless mode or in the background. The browser window and tab MUST be visible on my monitor.
+2. Open the page using `new_page({ url: "...", background: false })` and IMMEDIATELY call `select_page({ pageId, bringToFront: true })` to bring the tab and Chrome window to the foreground.
+3. DO NOT write answers or answer keys into the chat transcript.
+4. Inject `src/qa-task-runner.js` and `src/dom-extractor.js` into the active page and, for each question:
+   - Query local Moondream 2 via `node src/vision-bridge.js`.
+   - Physically click choices on-screen using `window.highlightAndSelect` so I can watch them selected live.
+   - Advance using `window.advanceWithVisualFeedback`.
+5. Output only concise single-line progress logs per question.
 ```
 
 ---
@@ -150,7 +174,7 @@ Instead of sending 2,500-token screenshots to cloud LLM APIs, Web-Vision analyze
 ```
 
 ### Deep Dive Documentation
-* [**Antigravity Integration Protocol**](docs/ANTIGRAVITY_INTEGRATION.md): Autonomous agent rules, Tab 2 orchestration, MCP setup, and prompt design.
+* [**Antigravity Integration Protocol**](docs/ANTIGRAVITY_INTEGRATION.md): Autonomous agent rules, foreground tab orchestration, MCP setup, and prompt design.
 * [**QA Automation Playbook**](docs/QA_AUTOMATION_PLAYBOOK.md): Multi-stage questionnaire runners, radio/checkbox handlers, modal confirmations, and live visual feedback.
 * [**Hardware Setup & Profiles**](docs/HARDWARE_SETUP.md): Detailed tier breakdowns, manual flag overrides, and GPU driver setup.
 
