@@ -95,6 +95,31 @@ Caso a automação precise rodar em um sistema corporativo protegido por autenti
 
 ---
 
+## 3.1 Orquestração na Segunda Aba (Aba 1 vs. Aba 2)
+
+Quando o Chrome DevTools MCP é iniciado, ele abre por padrão uma primeira aba neutra (`about:blank` ou página inicial). Para abrir e controlar a atividade de testes na **Segunda Aba** sem login e mantê-la visível na tela:
+
+1. **Abrir a Segunda Aba**:
+   O Antigravity chama `new_page(url="https://portal-de-provas.com/exame")`. Essa chamada cria a **Aba 2** em uma sessão totalmente virgem (sem logins ou dados anteriores).
+2. **Focar e Ativar a Segunda Aba no Monitor**:
+   Imediatamente após criar a aba, o agente chama `select_page(pageId)` com o ID da nova aba. Isso traz a **Aba 2 para o primeiro plano**, garantindo que a janela do Chrome fique ativa e visível no monitor para o usuário assistir ao teste ao vivo.
+3. **Gerenciamento de Abas**:
+   Se necessário verificar as abas abertas, a ferramenta `list_pages()` retorna a lista de abas ativas com seus respectivos IDs.
+
+---
+
+## 3.2 Execução Visual ao Vivo (Live User-Visible Feedback)
+
+Para que o usuário possa **assistir na tela à atividade sendo respondida em tempo real** (exatamente como no ambiente de desenvolvimento do autor):
+
+* **Rolagem Suave (`scrollIntoView`)**: Antes de qualquer clique, o elemento-alvo (pergunta ou opção de resposta) é centralizado suavemente na tela.
+* **Realce Fluorescente Luminoso**: A opção identificada pelo Moondream 2 recebe um contorno brilhante verde (`outline: 3px solid #10b981; box-shadow: 0 0 18px #10b981`).
+* **HUD Flutuante em Tempo Real**: Um badge no canto superior direito da tela (`#web-vision-live-hud`) exibe o status da ação:
+  `🤖 Respondendo: Opção C...` ou `🤖 Avançando: Próxima Questão...`.
+* **Ritmo Natural e Visível (Pacing)**: Aplica-se um delay visual humanizado de **350ms a 500ms** antes do clique, permitindo que o usuário veja nitidamente a seleção da resposta e a marcação do botão de rádio na tela.
+
+---
+
 ## 4. Dicionário de Ferramentas Web do Chrome DevTools MCP
 
 O Antigravity IDE dispõe das seguintes ferramentas para controle web via MCP:
@@ -118,12 +143,19 @@ O Antigravity IDE dispõe das seguintes ferramentas para controle web via MCP:
 
 ## 5. O Fluxo Autônomo Completo (Passo a Passo)
 
-### Passo 0: Abrir a Página sem Login
-Inicie a navegação limpa através da ferramenta MCP:
+### Passo 0: Abrir a Página na 2ª Aba (Sem Login) e Focar no Monitor
+Inicie a navegação limpa abrindo a segunda aba com `new_page` e focando a visualização com `select_page` para acompanhar ao vivo na tela:
 ```json
+// 1. Abre a segunda aba limpa (sem login prévio / perfil isolado)
 {
   "tool": "new_page",
   "url": "https://meu-portal-de-testes.com/questionario"
+}
+
+// 2. Foca a nova aba no primeiro plano da janela visível
+{
+  "tool": "select_page",
+  "pageId": 1
 }
 ```
 
@@ -193,22 +225,27 @@ A ponte retorna um payload JSON ultracompacto (~50 tokens):
 }
 ```
 
-### Passo 4: Executar Ação no Navegador
-Com os dados retornados, dispare o clique ou preenchimento via `evaluate_script` ou ferramenta nativa:
+### Passo 4: Executar Ação com Feedback Visual ao Vivo na Tela
+Com os dados retornados, utilize as funções visuais do `src/qa-task-runner.js` (`highlightAndSelect` e `advanceWithVisualFeedback`) para rolar a tela suavemente, acender a borda luminosa fluorescente e exibir o badge HUD antes de marcar a resposta:
+
 ```javascript
-() => {
-  const elById = document.getElementById("btn-proximo-passo");
-  if (elById) {
-    elById.click();
-    return { executed: true, method: "id" };
-  }
-  const target = document.elementFromPoint(860, 640);
-  if (target) {
-    target.click();
-    return { executed: true, method: "point" };
-  }
-  return { executed: false };
-}
+// Disparado via evaluate_script na segunda aba:
+(() => {
+  // 1. Marca a opção com scroll suave e destaque fluorescente (visível na tela):
+  return highlightAndSelect("btn-proximo-passo", 860, 640, {
+    label: "Avançar",
+    visualDelayMs: 400,
+    highlightColor: "#10b981"
+  });
+})();
+```
+
+Para avançar etapas ou confirmar modais de envio:
+```javascript
+// Disparado via evaluate_script:
+(() => {
+  return advanceWithVisualFeedback({ visualDelayMs: 350 });
+})();
 ```
 
 ---

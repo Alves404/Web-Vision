@@ -235,6 +235,9 @@ Ao utilizar o **Antigravity IDE** com o plugin Chrome DevTools MCP, você dispõ
 2. **Sessão com Login / Depuração Ativa (Para páginas com 2FA / SSO):**
    - Se o teste exigir uma conta corporativa já logada, inicie o Chrome com `--remote-debugging-port=9222 --user-data-dir="C:\chrome-dev-profile"` e faça login manualmente.
    - O Antigravity IDE se conectará à sessão existente, inspecionando e controlando a aba autenticada sem precisar reinserir credenciais.
+3. **Execução Visual ao Vivo na 2ª Aba (Você Assistindo no Monitor):**
+   - Ao executar `new_page`, o Antigravity abre a atividade na **Segunda Aba** e foca com `select_page`.
+   - Com as funções visuais do `src/qa-task-runner.js` (`highlightAndSelect`), o agente rola a página suavemente até cada pergunta, exibe um contorno fluorescente brilhante na resposta escolhida e mostra um badge HUD em tempo real com ritmo humanizado (350–500ms), permitindo que você assista ao questionário sendo respondido ao vivo na tela.
 
 *Consulte o guia completo com tabela de comandos em [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md).*
 
