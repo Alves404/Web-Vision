@@ -1,8 +1,15 @@
 # AI Agent Integration Protocol: Antigravity IDE + Web-Vision (Moondream 2)
 
-> **CORE DIRECTIVE FOR AI AGENTS (Google Antigravity, Claude, Copilot, Cursor):**  
-> Whenever inspecting web pages, identifying UI elements, or validating screen state via **Chrome DevTools MCP**, **DO NOT** load full-resolution `.png`/`.jpg` images into your cloud conversation context and **DO NOT** dump massive DOM trees.  
-> Instead, execute the local pipeline below using the **Moondream 2 local server (`127.0.0.1:5001`)**. This eliminates **over 95% of cloud token usage** while giving you precise `(x, y)` coordinates and structured action recommendations in ~50 tokens.
+> [!CAUTION]
+> ### REGRA DE OURO OBRIGATÓRIA: EXECUÇÃO FÍSICA NO NAVEGADOR (ANTI-GABARITO DE CHAT)
+> Quando solicitado a resolver, testar ou preencher um **Quiz, Questionário, Prova ou Formulário Web**, **VOCÊ NÃO DEVE** ler as perguntas do site e cuspir uma lista de respostas/gabarito em formato de texto no chat!
+> 
+> **VOCÊ É UM PILOTO DE AUTOMAÇÃO DE QA, NÃO UM GABARITO DE TEXTO:**
+> 1. **Proibição de Resposta Textual:** É estritamente proibido listar as respostas prontas no chat em vez de interagir com o navegador.
+> 2. **Obrigação de Execução Física:** Você **DEVE** clicar fisicamente em cada alternativa diretamente no navegador usando as ferramentas do **Chrome DevTools MCP** (`evaluate_script` chamando `highlightAndSelect`, ou ferramenta `click`).
+> 3. **Avanço Autônomo:** Você **DEVE** clicar em "Avançar / Próxima" e avançar questão por questão até a submissão final do teste.
+> 4. **Log Resumido no Chat:** No chat da conversa, reporte apenas o status do progresso (ex: `[OK] Questão 1 respondida com Opção B. Avançando para Questão 2...`).
+> 5. **Zero Tokens de Visão em Nuvem:** Execute o raciocínio visual localmente via **Moondream 2 local server (`127.0.0.1:5001`)** usando `src/vision-bridge.js`. NUNCA carregue imagens de tela diretamente no contexto de nuvem.
 
 ---
 
@@ -252,3 +259,24 @@ Para avançar etapas ou confirmar modais de envio:
 
 ## 6. Dica de Alto Desempenho
 Mantenha o servidor Moondream 2 rodando em segundo plano (`npm run start:auto` ou `scripts\start-auto.bat`). Com os pesos carregados na memória do hardware detectado, cada ciclo visual leva **menos de 0,8 segundos**, eliminando a latência de 3 a 7 segundos de APIs de visão em nuvem.
+
+---
+
+## 7. Prompt Template Recomendado para Quizzes e Formulários
+
+Copie e cole o prompt abaixo no **Antigravity IDE** quando for iniciar um teste de Quiz ou Questionário para garantir que o assistente execute a atividade no navegador e **NÃO** cuspa respostas no chat:
+
+```text
+Atue como um Engenheiro de QA Autônomo executando o protocolo Web-Vision.
+Sua missão é responder e completar o quiz disponível na URL: [INSERIR_URL_AQUI]
+
+DIRETIVAS OBRIGATÓRIAS DE EXECUÇÃO:
+1. Abra a página na SEGUNDA ABA sem login usando a ferramenta `new_page` e foque a janela no monitor com `select_page`.
+2. NÃO liste as respostas das perguntas no chat em formato de texto. Você é um piloto de automação de QA, NÃO um gabarito de texto.
+3. Para cada questão:
+   - Capture o estado e use `src/vision-bridge.js` com Moondream local para inferência com zero gasto de tokens em nuvem.
+   - Clique FISICAMENTE na alternativa diretamente na tela usando `highlightAndSelect` de `src/qa-task-runner.js` para que eu veja a resposta sendo marcada.
+   - Clique no botão "Avançar / Próxima" usando `advanceWithVisualFeedback`.
+4. Repita o ciclo questão por questão até finalizar e submeter o formulário.
+5. No chat, envie apenas logs resumidos de progresso (ex: "[OK] Questão 1 marcada com Opção B. Avançando...").
+```

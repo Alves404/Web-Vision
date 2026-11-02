@@ -239,6 +239,9 @@ Ao utilizar o **Antigravity IDE** com o plugin Chrome DevTools MCP, você dispõ
    - Ao executar `new_page`, o Antigravity abre a atividade na **Segunda Aba** e foca com `select_page`.
    - Com as funções visuais do `src/qa-task-runner.js` (`highlightAndSelect`), o agente rola a página suavemente até cada pergunta, exibe um contorno fluorescente brilhante na resposta escolhida e mostra um badge HUD em tempo real com ritmo humanizado (350–500ms), permitindo que você assista ao questionário sendo respondido ao vivo na tela.
 
+> [!IMPORTANT]
+> **Regra Anti-Gabarito de Chat:** O Antigravity é instruído a atuar como **Piloto de QA ativo**. Ele é proibido de cuspir as respostas prontas como texto no chat; sua obrigação é clicar fisicamente em cada alternativa no navegador via DevTools para preencher o teste. Consulte o prompt template oficial em [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md#7-prompt-template-recomendado-para-quizzes-e-formulários).
+
 *Consulte o guia completo com tabela de comandos em [`docs/ANTIGRAVITY_INTEGRATION.md`](docs/ANTIGRAVITY_INTEGRATION.md).*
 
 ---
