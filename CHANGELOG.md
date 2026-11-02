@@ -23,6 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Smart 1-Click Launchers (`scripts/start-auto.bat` & `scripts/start-auto.sh`)**:
   - Launches `llama-server` dynamically tuned to the user's hardware with no manual flag editing required.
   - Automatically prompts and executes engine setup or model download if prerequisites are missing.
+- **Autonomous Chrome DevTools MCP & Skill Auto-Discovery**:
+  - Bundled `mcp_config.json`, `.mcp.json`, and `.agents/skills/web-vision/SKILL.md` in the repository root for zero-touch MCP discovery in Antigravity IDE.
+  - Added `scripts/setup-mcp.js` and integrated it into `npm run setup:mcp` and `npm run setup:all`.
+  - Added `AGENTS.md` enforcing autonomous execution rules, unauthenticated Tab 2 session focus, and strict anti-chat-answer directives.
+- **Live Human-Visible Tab 2 Automation (`src/qa-task-runner.js`)**:
+  - Implemented `highlightAndSelect` with glowing fluorescent green visual feedback, smooth scroll, and natural human pacing (350–500ms).
+  - Implemented `advanceWithVisualFeedback` for modal interception, step progression, and on-screen HUD badge (`#web-vision-live-hud`).
+  - Implemented `waitForStableDOM` for dynamic LMS and quiz layout synchronization.
+- **Pre-Flight Diagnostics Suite (`scripts/doctor.js`)**:
+  - Added `npm run doctor` to verify Node.js (v18+), Google Chrome, llama.cpp engine, Moondream 2 model weights, local server status, and MCP configuration with clean, standardized terminal output.
 - **Multi-Tier Hardware Compatibility Matrix**:
   - Expanded the hardware documentation and README matrix from a static 4-line author-specific table into a comprehensive 4-tier matrix accommodating budget iGPUs (Intel UHD/Iris Xe), 2GB VRAM cards, workstations (RTX 4090 / Apple Silicon), and CI/Docker environments.
 
