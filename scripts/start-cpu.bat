@@ -17,11 +17,8 @@ cd /d "%PROJECT_ROOT%"
 
 set "MODEL_FILE=%PROJECT_ROOT%\models\moondream2-q4_k.gguf"
 if not exist "%MODEL_FILE%" (
-    set "MODEL_FILE=%PROJECT_ROOT%\models\moondream2-text-model-f16.gguf"
-)
-if not exist "%MODEL_FILE%" (
-    echo [ERROR] Model file not found: models\moondream2-q4_k.gguf or models\moondream2-text-model-f16.gguf
-    echo Please run 'powershell -ExecutionPolicy Bypass -File scripts\download-models.ps1' first.
+    echo [ERROR] Pinned model file not found: models\moondream2-q4_k.gguf
+    echo Run 'npm run download:models' ^(or 'npm start'^) first.
     pause
     exit /b 1
 )
@@ -29,7 +26,7 @@ if not exist "%MODEL_FILE%" (
 set "MMPROJ_FILE=%PROJECT_ROOT%\models\moondream2-mmproj-f16.gguf"
 if not exist "%MMPROJ_FILE%" (
     echo [ERROR] Vision projector not found: models\moondream2-mmproj-f16.gguf
-    echo Please run 'powershell -ExecutionPolicy Bypass -File scripts\download-models.ps1' first.
+    echo Run 'npm run download:models' ^(or 'npm start'^) first.
     pause
     exit /b 1
 )
@@ -41,7 +38,7 @@ if not exist "%LLAMA_BIN%" (
         set "LLAMA_BIN=llama-server.exe"
     ) else (
         echo [ERROR] llama-server.exe was not found in engine\ or system PATH.
-        echo Run 'powershell -ExecutionPolicy Bypass -File scripts\setup-engine.ps1' to install it automatically.
+        echo Run 'npm run setup:engine' to install it automatically.
         pause
         exit /b 1
     )

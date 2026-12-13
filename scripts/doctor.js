@@ -1,12 +1,16 @@
 /**
- * Web-Vision Environment Doctor & Pre-Flight Diagnostics Tool
+ * Web-Vision v2.0 Environment Doctor & Pre-Flight Diagnostics Tool
  *
- * Verifies that all prerequisites for live browser automation and local visual
- * inference are properly configured before starting QA tasks or questionnaires.
- *
- * Usage:
- *   node scripts/doctor.js
- *   npm run doctor
+ * Verifies all prerequisites for Hybrid & Standalone execution across
+ * Linux, macOS, and Windows:
+ * 1. Node.js runtime (v18+)
+ * 2. Active Mode & Model configuration (config/web-vision.json)
+ * 3. Hardware Compatibility Traffic Light verdict
+ * 4. Google Chrome / Chromium installation
+ * 5. llama.cpp local inference engine binary
+ * 6. Vision model weights & template files
+ * 7. Foreground Chrome DevTools MCP & global skill sync (Hybrid Mode)
+ * 8. Active local vision server status (:5001)
  */
 
 'use strict';
@@ -17,7 +21,12 @@ const os = require('os');
 const http = require('http');
 const { spawnSync } = require('child_process');
 
-const PROJECT_ROOT = path.resolve(__dirname, '..');
+const { PROJECT_ROOT, loadConfig, resolveModelPaths } = require('../src/config-store');
+const {
+  evaluateHardwareProfile,
+  buildLlamaArgs,
+  resolveLlamaBinary
+} = require('../src/hardware-detector');
 
 const cyan = '\x1b[36m';
 const green = '\x1b[32m';
@@ -49,10 +58,21 @@ function findChromePath() {
       }
     } catch (e) {}
   } else if (platform === 'darwin') {
-    const macPath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-    if (fs.existsSync(macPath)) return macPath;
+    const macCandidates = [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium'
+    ];
+    for (const m of macCandidates) {
+      if (fs.existsSync(m)) return m;
+    }
   } else {
-    for (const bin of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+    for (const bin of [
+      'google-chrome',
+      'google-chrome-stable',
+      'chromium',
+      'chromium-browser',
+      'brave-browser'
+    ]) {
       try {
         const res = spawnSync('which', [bin], { encoding: 'utf8' });
         if (!res.error && res.status === 0 && res.stdout) {
@@ -65,17 +85,48 @@ function findChromePath() {
   return null;
 }
 
-function checkMoondreamServer(port = 5001) {
+function checkVisionServer(host = '127.0.0.1', port = 5001) {
   return new Promise((resolve) => {
     const req = http.get(
       {
-        hostname: '127.0.0.1',
-        port: port,
+        hostname: host,
+        port,
+        path: '/health',
+        timeout: 1500
+      },
+      (res) => {
+        res.resume();
+        resolve({
+          running: res.statusCode >= 200 && res.statusCode < 500,
+          status: res.statusCode
+        });
+      }
+    );
+
+    // Fix hostname typo smoothly via explicit options object
+    req.on('error', () => resolve({ running: false }));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ running: false });
+    });
+  });
+}
+
+function checkLocalServer(host = '127.0.0.1', port = 5001) {
+  return new Promise((resolve) => {
+    const req = http.get(
+      {
+        hostname: host,
+        port,
         path: '/v1/models',
         timeout: 1500
       },
       (res) => {
-        resolve({ running: res.statusCode === 200 || res.statusCode === 404, status: res.statusCode });
+        res.resume();
+        resolve({
+          running: res.statusCode >= 200 && res.statusCode < 500,
+          status: res.statusCode
+        });
       }
     );
 
@@ -88,9 +139,14 @@ function checkMoondreamServer(port = 5001) {
 }
 
 async function runDiagnostics() {
+  const cfg = loadConfig();
+  const hw = evaluateHardwareProfile();
+  const plan = buildLlamaArgs(hw, { config: cfg });
+  const resolved = resolveModelPaths(cfg);
+
   console.log(`
 ${cyan}${bold}============================================================================${reset}
-${cyan}${bold}  WEB-VISION: ENVIRONMENT DIAGNOSTICS & PRE-FLIGHT CHECK (Antigravity IDE)${reset}
+${cyan}${bold}  WEB-VISION v2.0 — ENVIRONMENT DIAGNOSTICS & PRE-FLIGHT DOCTOR${reset}
 ${cyan}${bold}============================================================================${reset}
 `);
 
@@ -100,97 +156,116 @@ ${cyan}${bold}==================================================================
   const nodeVer = process.version;
   const major = parseInt(nodeVer.replace(/^v/, '').split('.')[0], 10);
   if (major >= 18) {
-    console.log(` ${green}[OK]${reset} Node.js: ${nodeVer} (Supported)`);
+    console.log(` ${green}[OK]${reset} Node.js Runtime: ${nodeVer} (${os.platform()}/${os.arch()})`);
   } else {
-    console.log(` ${red}[FAIL]${reset} Node.js: ${nodeVer} (Requires Node.js 18 or newer)`);
+    console.log(` ${red}[FAIL]${reset} Node.js Runtime: ${nodeVer} (Requires Node.js 18 or newer)`);
     allOk = false;
   }
 
-  // 2. Google Chrome Installation
+  // 2. Operation Mode & Active Model Profile
+  console.log(
+    ` ${green}[OK]${reset} Operation Mode: ${bold}${cfg.mode.toUpperCase()}${reset}${
+      cfg.mode === 'hybrid' ? ` (Paired IDE: ${cfg.primaryIde})` : ' (100% Local Standalone)'
+    }`
+  );
+
+  // 3. Hardware Compatibility Traffic Light
+  const safety = plan.safety;
+  if (safety.level === 'green') {
+    console.log(` ${green}[OK]${reset} Hardware Safety: ${green}${safety.badge}${reset}`);
+  } else if (safety.level === 'yellow') {
+    console.log(` ${yellow}[OK]${reset} Hardware Safety: ${yellow}${safety.badge}${reset}`);
+    console.log(`      ${safety.reason}`);
+  } else {
+    console.log(` ${red}[BLOCK]${reset} Hardware Safety: ${red}${safety.badge}${reset}`);
+    console.log(`         ${safety.reason}`);
+    if (!cfg.model.forcedOverride) allOk = false;
+  }
+
+  // 4. Google Chrome / Chromium
   const chromePath = findChromePath();
   if (chromePath) {
-    console.log(` ${green}[OK]${reset} Google Chrome: Found at "${chromePath}"`);
+    console.log(` ${green}[OK]${reset} Browser Binary: Found at "${chromePath}"`);
   } else {
-    console.log(` ${yellow}[WARNING]${reset} Google Chrome: Not found in default paths.`);
-    console.log(`           Install Google Chrome from https://google.com/chrome for DevTools MCP.`);
+    console.log(` ${yellow}[WARNING]${reset} Browser Binary: Chrome/Chromium not detected in standard paths.`);
+    console.log(`           Install Google Chrome or Chromium for live foreground browser automation.`);
+    if (cfg.mode === 'hybrid') allOk = false;
+  }
+
+  // 5. llama.cpp Engine Binary
+  const llamaBin = resolveLlamaBinary();
+  if (llamaBin) {
+    console.log(` ${green}[OK]${reset} llama.cpp Engine: Ready at "${llamaBin}" (${hw.profile.backend.toUpperCase()})`);
+  } else {
+    console.log(` ${yellow}[WARNING]${reset} llama.cpp Engine: Executable not installed yet.`);
+    console.log(`           Run: ${bold}npm run setup:engine${reset} (or ${bold}npm start${reset} -> ${bold}/setup${reset})`);
     allOk = false;
   }
 
-  // 3. Engine Binaries
-  const isWin = os.platform() === 'win32';
-  const engineExe = path.join(PROJECT_ROOT, 'engine', isWin ? 'llama-server.exe' : 'llama-server');
-  if (fs.existsSync(engineExe)) {
-    console.log(` ${green}[OK]${reset} llama.cpp Engine: ${isWin ? 'llama-server.exe' : 'llama-server'} ready in engine/`);
+  // 6. Vision Model Weights
+  const hasRequiredWeights =
+    resolved.modelExists && (!resolved.isOfficial || resolved.mmprojExists);
+  if (hasRequiredWeights) {
+    console.log(` ${green}[OK]${reset} Vision Weights: "${resolved.name}" ready on disk`);
   } else {
-    console.log(` ${yellow}[WARNING]${reset} llama.cpp Engine: Executable not found in engine/.`);
-    console.log(`           Run: ${bold}npm run setup:engine${reset} to install automatically.`);
+    console.log(` ${yellow}[WARNING]${reset} Vision Weights: Missing "${resolved.name}" files.`);
+    console.log(`           Run: ${bold}npm run download:models${reset} (or ${bold}npm start${reset} -> ${bold}/model${reset})`);
     allOk = false;
   }
 
-  // 4. Moondream Model Weights
-  const modelFile1 = path.join(PROJECT_ROOT, 'models', 'moondream2-q4_k.gguf');
-  const modelFile2 = path.join(PROJECT_ROOT, 'models', 'moondream2-text-model-f16.gguf');
-  const mmprojFile = path.join(PROJECT_ROOT, 'models', 'moondream2-mmproj-f16.gguf');
-
-  const hasTextModel = fs.existsSync(modelFile1) || fs.existsSync(modelFile2);
-  const hasVisionProjector = fs.existsSync(mmprojFile);
-
-  if (hasTextModel && hasVisionProjector) {
-    console.log(` ${green}[OK]${reset} Moondream 2 Models: Vision model weights found in models/`);
-  } else {
-    console.log(` ${yellow}[WARNING]${reset} Moondream 2 Models: Missing weights in models/.`);
-    console.log(`           Run: ${bold}npm run download:models${reset} to download.`);
-    allOk = false;
-  }
-
-  // 5. Chrome DevTools MCP Configuration & Foreground Flags
+  // 7. Chrome DevTools MCP Configuration & Foreground Flags
   const mcpPath = path.join(PROJECT_ROOT, 'mcp_config.json');
   const dotMcpPath = path.join(PROJECT_ROOT, '.mcp.json');
   const hasMcp = fs.existsSync(mcpPath) || fs.existsSync(dotMcpPath);
   if (hasMcp) {
     const rawMcp = fs.readFileSync(fs.existsSync(mcpPath) ? mcpPath : dotMcpPath, 'utf8');
-    const isForegroundConfigured = rawMcp.includes('--start-maximized') && rawMcp.includes('--headless=false');
-    if (isForegroundConfigured) {
-      console.log(` ${green}[OK]${reset} DevTools MCP Config: Configured with visible maximized foreground mode`);
+    const isForeground = rawMcp.includes('--start-maximized') && rawMcp.includes('--headless=false');
+    if (isForeground) {
+      console.log(` ${green}[OK]${reset} DevTools MCP: Configured for visible maximized foreground execution`);
     } else {
-      console.log(` ${yellow}[WARNING]${reset} DevTools MCP Config: Missing foreground maximized flags.`);
-      console.log(`           Run: ${bold}npm run setup:mcp${reset} to enable visible maximized window mode.`);
+      console.log(` ${yellow}[WARNING]${reset} DevTools MCP: Missing foreground visibility flags.`);
+      console.log(`           Run: ${bold}npm run setup:mcp${reset}`);
       allOk = false;
     }
   } else {
-    console.log(` ${yellow}[WARNING]${reset} DevTools MCP Config: Missing in repository root.`);
-    console.log(`           Run: ${bold}npm run setup:mcp${reset} to configure automatically.`);
+    console.log(` ${yellow}[WARNING]${reset} DevTools MCP: Missing mcp_config.json.`);
+    console.log(`           Run: ${bold}npm run setup:mcp${reset}`);
     allOk = false;
   }
 
-  // 6. Global Skill Sync Check
+  // 8. Global Skill Sync
   const globalSkillPath = path.join(os.homedir(), '.agents', 'skills', 'web-vision', 'SKILL.md');
   if (fs.existsSync(globalSkillPath)) {
-    console.log(` ${green}[OK]${reset} Antigravity Skill: Synced globally at "${globalSkillPath}"`);
+    console.log(` ${green}[OK]${reset} Global Agent Skill: Synced at "${globalSkillPath}"`);
   } else {
-    console.log(` ${yellow}[INFO]${reset} Antigravity Skill: Global skill not yet synced (Run: ${bold}npm run setup:mcp${reset})`);
+    console.log(` ${yellow}[INFO]${reset} Global Agent Skill: Not synced yet (Run: ${bold}npm run setup:mcp${reset})`);
   }
 
-  // 7. Moondream Local Server Status (Port 5001)
-  const serverCheck = await checkMoondreamServer(5001);
+  // 9. Active Local Vision Server
+  const serverCheck = await checkLocalServer(cfg.server.host, cfg.server.port);
   if (serverCheck.running) {
-    console.log(` ${green}[OK]${reset} Local Moondream Server: Active and listening at http://127.0.0.1:5001`);
+    console.log(
+      ` ${green}[OK]${reset} Local Vision Server: Active at http://${cfg.server.host}:${cfg.server.port}`
+    );
   } else {
-    console.log(` ${yellow}[INFO]${reset} Local Moondream Server: Not currently listening on port 5001.`);
-    console.log(`        Start the visual server with: ${bold}npm run start:auto${reset} (or scripts\\start-auto.bat)`);
+    console.log(
+      ` ${yellow}[INFO]${reset} Local Vision Server: Offline on http://${cfg.server.host}:${cfg.server.port} (Start via ${bold}npm start${reset} -> ${bold}/start${reset})`
+    );
   }
 
   console.log(`\n${cyan}----------------------------------------------------------------------------${reset}`);
   if (allOk) {
-    console.log(`${green}${bold}Ready! Your environment meets all prerequisites for live execution in Antigravity IDE.${reset}`);
+    console.log(`${green}${bold}All prerequisites verified! Launch the panel with "npm start" or server with "npm run start:auto".${reset}`);
   } else {
-    console.log(`${yellow}${bold}Recommendation: Run "npm run setup:all" to configure MCP, engine, and models automatically.${reset}`);
+    console.log(`${yellow}${bold}Action needed: Run "npm start" (guided wizard) or "npm run setup:all" to complete setup.${reset}`);
   }
   console.log(`${cyan}============================================================================${reset}\n`);
+
+  return { allOk, config: cfg, hardware: hw, safety };
 }
 
 if (require.main === module) {
   runDiagnostics();
 }
 
-module.exports = { runDiagnostics, findChromePath, checkMoondreamServer };
+module.exports = { runDiagnostics, findChromePath, checkLocalServer, checkVisionServer };

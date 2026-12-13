@@ -15,11 +15,15 @@ models/*.onnx
 # Runtime Screenshots & Captures
 captura_atual.png
 captura_*.png
+current_capture.png
+current_capture_*.png
 screenshot*.png
 *.png
+!docs/assets/*.png
 *.jpg
 *.jpeg
 dom_atual.json
+current_dom.json
 dom_compacto.json
 *.log
 
@@ -31,8 +35,9 @@ package-lock.json
 engine/
 !engine/.gitkeep
 
-# Machine Hardware Profile Cache
+# Machine Hardware Profile & Local User Config Cache
 config/hardware-profile.json
+config/web-vision.json
 
 # Release Archives
 *.zip

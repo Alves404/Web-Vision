@@ -1,36 +1,45 @@
 {
   "name": "web-vision",
-  "version": "1.1.2",
-  "description": "Hardware-adaptive, token-optimized local visual AI bridge and DOM-fusion automation engine for web testing, QA questionnaires, and browser tasks.",
+  "version": "2.0.0",
+  "description": "Ultra-low-hardware, hybrid local visual AI co-processor and DOM-fusion browser automation engine delivering up to 99% cloud token savings across Linux, Windows, and macOS.",
   "main": "src/vision-bridge.js",
+  "bin": {
+    "web-vision": "bin/web-vision.js"
+  },
   "scripts": {
-    "test": "node src/vision-bridge.js --help",
+    "start": "node bin/web-vision.js",
+    "panel": "node bin/web-vision.js",
+    "setup": "node bin/web-vision.js --setup",
+    "setup:mcp": "node scripts/setup-mcp.js",
+    "setup:engine": "node scripts/setup-engine.js",
+    "download:models": "node scripts/download-models.js",
+    "setup:all": "node scripts/setup-mcp.js && node scripts/setup-engine.js && node scripts/download-models.js",
     "doctor": "node scripts/doctor.js",
     "detect": "node src/hardware-detector.js",
     "start:auto": "node src/hardware-detector.js --launch",
-    "setup:mcp": "node scripts/setup-mcp.js",
-    "setup:engine": "powershell -ExecutionPolicy Bypass -File scripts/setup-engine.ps1",
-    "download:models": "powershell -ExecutionPolicy Bypass -File scripts/download-models.ps1",
-    "setup:all": "node scripts/setup-mcp.js && npm run setup:engine && npm run download:models",
-    "bridge": "node src/vision-bridge.js"
+    "benchmark": "node scripts/benchmark.js",
+    "bridge": "node src/vision-bridge.js",
+    "test": "node scripts/test-suite.js"
   },
   "keywords": [
     "moondream",
     "vision-ai",
+    "hybrid-ai",
     "qa-automation",
     "token-optimization",
     "hardware-detection",
-    "adaptive-inference",
+    "low-vram",
     "antigravity",
+    "mcp",
     "chrome-devtools",
     "visual-testing",
+    "linux",
     "vulkan",
     "cuda",
-    "low-vram",
-    "web-automation"
+    "llama-cpp"
   ],
   "author": "Joao Vitor Alves (@Alves404)",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/Alves404/Web-Vision.git"

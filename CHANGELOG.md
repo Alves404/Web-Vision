@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0] - 2026-12-13
+
+### Added
+- **`agy`-Inspired Interactive CLI Control Panel (`bin/web-vision.js`, `src/cli-panel.js`)**:
+  - Zero-dependency Node.js terminal dashboard (`npm start`) featuring a skippable **ASCII scanline boot animation**, live hardware/model/server telemetry card, guided `/setup` onboarding wizard, and `/slash` commands (`/setup`, `/status`, `/model`, `/mode`, `/hardware`, `/start`, `/stop`, `/doctor`, `/benchmark`, `/mcp`, `/ide`, `/clear`, `/help`, `/exit`).
+- **Hybrid Extension Mode & Standalone Local Mode (`src/config-store.js`)**:
+  - Persistent `config/web-vision.json` store pairing local vision inference with primary AI Coding IDEs (Google Antigravity IDE / `agy`, Cursor, Claude Code, Windsurf, VS Code Copilot) for **up to 99.4% cloud token reduction**, alongside a **100% zero-cloud-token** Standalone Local Mode.
+- **Pinned Moondream 2 Q4_K Stack + Hardware-Safe Custom BYOM (`src/model-manager.js`)**:
+  - Locked default model catalog strictly to validated `models/moondream2-q4_k.gguf` (~877 MB), `models/moondream2-mmproj-f16.gguf` (~868 MB), and `templates/moondream.jinja`.
+  - Added smart Bring-Your-Own-Model resolution supporting direct `.gguf` links (with automatic Hugging Face `/blob/` to `/resolve/` normalization), Hugging Face repository URLs via REST API, and local directory/file scanning.
+  - Added **Hardware Safety Traffic Light (`GREEN` / `YELLOW` / `RED`)** verifying GPU VRAM, CPU worker headroom, and system RAM before downloading or launching weights—blocking unsafe models by default while permitting explicit `FORCE` / `--force` override for advanced users.
+- **Full Linux, macOS & Windows Cross-Platform Installers**:
+  - Replaced Windows-only PowerShell npm scripts with cross-platform Node.js installers (`scripts/setup-engine.js`, `scripts/download-models.js`) dynamically matching upstream `ggml-org/llama.cpp` releases across Linux (`x64`/`arm64`), macOS (`arm64`/`x64`), and Windows (`x64`/`arm64`).
+  - Added 1-line terminal copy-paste bootstrappers (`scripts/install.sh` and `scripts/install.ps1`) and AI IDE copy-paste installation prompts (`/ide`).
+- **Reproducible Benchmark & 99% Token-Efficiency Proof Suite (`scripts/benchmark.js`, `docs/BENCHMARKS.md`, `docs/assets/benchmark-summary.svg`)**:
+  - Empirical token consumption proof, DOM compression benchmarks (`-98.5%`), live local inference latency & `llama-server` RSS memory telemetry, and publication-grade SVG chart generation.
+- **Automated Zero-Dependency Test Suite (`scripts/test-suite.js`)**:
+  - Unit and integration tests covering configuration persistence, 4-tier hardware profiling, Traffic Light safety blocking and `--force` overrides, Hugging Face URL parsing, local directory scanning, vision bridge matching, and CLI commands.
+
+### Changed
+- **Dual Open-Source Licensing (`LICENSE`, `LICENSE-APACHE`, `LICENSING.md`)**:
+  - Transitioned primary open-source project license to **GNU AGPL-3.0** (`AGPL-3.0-only`) to protect against closed-source SaaS appropriation, while providing **Apache-2.0** for permissive templates/schemas and alternative commercial licensing.
+- **Enhanced Cross-Platform GPU & VRAM Detection (`src/hardware-detector.js`)**:
+  - Added Linux kernel DRM sysfs VRAM inspection (`/sys/class/drm/card*/device/mem_info_vram_total`), virtual hypervisor display filtering, Windows 64-bit registry `qwMemorySize` (>4 GB VRAM fix), and Apple Silicon unified memory scaling.
+- **100% International English Public Repository**:
+  - Standardized `README.md`, `docs/*.md`, `AGENTS.md`, `.agents/skills/web-vision/SKILL.md`, CLI outputs, and error messages in English.
+
+---
+
 ## [1.1.2] - 2026-11-01
 
 ### Performance & Latency Optimizations

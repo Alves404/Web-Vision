@@ -142,8 +142,8 @@ function detectActiveQuestion() {
 
 /**
  * Serializes extracted elements into an ultra-dense, token-efficient notation:
- * [1] "A) Mitocôndria" (id:opt_1, x:420, y:310)
- * [BTN] "Avançar" (id:btn_next, x:600, y:500)
+ * [1] "A) Mitochondria" (id:opt_1, x:420, y:310)
+ * [BTN] "Next" (id:btn_next, x:600, y:500)
  */
 function formatDenseDOM(elements, questionText = null) {
   const lines = [];

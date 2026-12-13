@@ -1,11 +1,9 @@
 /**
- * Web-Vision MCP Auto-Configurator for Antigravity IDE
+ * Web-Vision Hybrid MCP Auto-Configurator (Antigravity IDE, Cursor, Claude Code & MCP Clients)
  *
- * Automatically verifies and installs the Chrome DevTools MCP configuration
- * in the repository root (mcp_config.json and .mcp.json), syncs the global
- * Antigravity skill (~/.agents/skills/web-vision/SKILL.md), and enforces
- * visible maximized foreground mode (--headless=false, --chrome-arg=--start-maximized)
- * so browser automation never runs hidden in the background.
+ * Installs visible foreground Chrome DevTools MCP configs (mcp_config.json and .mcp.json),
+ * syncs global Antigravity skill (~/.agents/skills/web-vision/SKILL.md), and enforces
+ * visible maximized browser windows (--headless=false, --chrome-arg=--start-maximized).
  *
  * Usage:
  *   node scripts/setup-mcp.js
@@ -42,12 +40,13 @@ function setupMcp() {
   fs.writeFileSync(mcpConfigPath, content, 'utf8');
   fs.writeFileSync(dotMcpPath, content, 'utf8');
 
-  console.log('\x1b[32m[OK] Chrome DevTools MCP configured (visible maximized mode) in repository root.\x1b[0m');
-  console.log(`     Created: ${mcpConfigPath}`);
-  console.log(`     Created: ${dotMcpPath}`);
+  console.log('\x1b[32m  [OK] Chrome DevTools MCP configured (visible maximized foreground mode).\x1b[0m');
+  console.log(`       Synced: ${mcpConfigPath}`);
+  console.log(`       Synced: ${dotMcpPath}`);
+
+  const homeDir = os.homedir();
 
   // Sync global Antigravity chrome-devtools-plugin config if present
-  const homeDir = os.homedir();
   const globalPluginMcpPath = path.join(
     homeDir,
     '.gemini',
@@ -59,10 +58,8 @@ function setupMcp() {
   if (fs.existsSync(path.dirname(globalPluginMcpPath))) {
     try {
       fs.writeFileSync(globalPluginMcpPath, content, 'utf8');
-      console.log(`     Synced global plugin MCP: ${globalPluginMcpPath}`);
-    } catch (e) {
-      // Ignore permission issues if global dir is read-only
-    }
+      console.log(`       Synced global plugin MCP: ${globalPluginMcpPath}`);
+    } catch (e) {}
   }
 
   // Sync Web-Vision skill to global ~/.agents/skills/web-vision/SKILL.md
@@ -74,13 +71,11 @@ function setupMcp() {
     try {
       fs.mkdirSync(globalSkillDir, { recursive: true });
       fs.copyFileSync(repoSkillPath, globalSkillPath);
-      console.log(`     Synced global skill: ${globalSkillPath}`);
-    } catch (e) {
-      // Ignore if unable to write to home dir
-    }
+      console.log(`       Synced global skill: ${globalSkillPath}`);
+    } catch (e) {}
   }
 
-  console.log('\x1b[36m[*] Antigravity IDE will auto-discover visible browser automation tools on project open.\x1b[0m\n');
+  console.log('\x1b[36m  [*] Hybrid AI IDEs will auto-discover foreground browser tools on workspace open.\x1b[0m\n');
 }
 
 if (require.main === module) {

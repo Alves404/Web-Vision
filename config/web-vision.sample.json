@@ -1,0 +1,20 @@
+{
+  "version": "2.0.0",
+  "mode": "hybrid",
+  "primaryIde": "antigravity",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 5001
+  },
+  "model": {
+    "source": "official-moondream2",
+    "name": "Moondream 2 (Q4_K_M Official Pinned)",
+    "modelPath": "models/moondream2-q4_k.gguf",
+    "mmprojPath": "models/moondream2-mmproj-f16.gguf",
+    "chatTemplatePath": "templates/moondream.jinja",
+    "customUrl": null,
+    "customMmprojUrl": null,
+    "customDirectory": null,
+    "forcedOverride": false
+  }
+}

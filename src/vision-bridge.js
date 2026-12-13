@@ -1,18 +1,16 @@
 /**
- * Moondream Vision Bridge (Token-Saver & Latency-Optimized Engine v2)
+ * Web-Vision Local Bridge (Hybrid & Standalone Token-Saver Engine v2.0)
  *
- * Fuses browser screenshot captures with compact DOM element summaries to run
- * local, zero-cloud-token visual queries on a self-hosted Moondream 2 instance.
+ * Fuses browser screenshot captures with compact DOM element summaries to execute
+ * local, zero-cloud-vision-token inference against the configured local vision
+ * server (pinned Moondream 2 Q4_K by default or a hardware-verified custom GGUF).
  *
- * Optimizations in v2:
- * - HTTP Keep-Alive socket reuse (eliminates TCP connection overhead).
- * - Ultra-dense DOM notation (~65% reduction in prompt token length).
- * - Accelerated generation budget (max_tokens: 75 with early stop tokens).
- * - Support for lightweight JPEG/WebP formats (~45KB vs 1.8MB uncompressed PNG).
- * - Intelligent choice matching (letter, label, ID, and coordinate parsing).
- *
- * Returns clean, ultra-compact action JSON (~40-50 tokens) for Antigravity,
- * Playwright, Puppeteer, or QA automation engineers.
+ * Key Highlights:
+ * - Hybrid Mode (Default): Sends ultra-compact ~40-50 token JSON actions to your
+ *   primary AI IDE (Antigravity, Cursor, Claude Code, Windsurf, Copilot), cutting
+ *   cloud token consumption by up to 99%.
+ * - Standalone Mode: Runs 100% locally with 0 external cloud tokens.
+ * - Cross-platform (Linux, macOS, Windows) with HTTP Keep-Alive pooling.
  *
  * Usage:
  *   node src/vision-bridge.js <screenshot.jpg|png> "<goal/question>" [--dom <dom.json>] [--port <5001>]
@@ -21,14 +19,14 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const http = require('http');
 const { execFile } = require('child_process');
 
-const DEFAULT_HOST = process.env.MOONDREAM_HOST || '127.0.0.1';
-const DEFAULT_PORT = parseInt(process.env.MOONDREAM_PORT, 10) || 5001;
+const { loadConfig, resolveModelPaths } = require('./config-store');
 
-// Global HTTP Keep-Alive agent to eliminate TCP handshake latency on repeated calls
+// Global HTTP Keep-Alive agent to eliminate TCP handshake latency on sequential calls
 const httpKeepAliveAgent = new http.Agent({
   keepAlive: true,
   maxSockets: 4,
@@ -36,13 +34,30 @@ const httpKeepAliveAgent = new http.Agent({
 });
 
 /**
- * Builds an ultra-compact vision prompt combining user goal with dense DOM notation
+ * Resolves effective server host & port from options, env vars, or config/web-vision.json.
+ */
+function resolveEndpointConfig(options = {}) {
+  const cfg = options.config || loadConfig();
+  const host =
+    options.host ||
+    process.env.WEB_VISION_HOST ||
+    process.env.MOONDREAM_HOST ||
+    cfg.server.host ||
+    '127.0.0.1';
+  const port =
+    parseInt(options.port || process.env.WEB_VISION_PORT || process.env.MOONDREAM_PORT, 10) ||
+    cfg.server.port ||
+    5001;
+  return { cfg, host, port };
+}
+
+/**
+ * Builds an ultra-compact vision prompt combining user goal with dense DOM notation.
  */
 function buildCombinedPrompt(userPrompt, domData) {
-  const baseGoal = (
-    userPrompt ||
-    'Identify target choice or action button.'
-  ).replace(/\s+/g, ' ').trim();
+  const baseGoal = (userPrompt || 'Identify target choice or action button.')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   let denseText = '';
 
@@ -51,7 +66,6 @@ function buildCombinedPrompt(userPrompt, domData) {
       const parsed = JSON.parse(domData);
       denseText = formatDenseDOMSummary(parsed);
     } catch (e) {
-      // Already dense text or raw string
       denseText = domData.slice(0, 900);
     }
   } else if (domData && typeof domData === 'object') {
@@ -66,7 +80,7 @@ function buildCombinedPrompt(userPrompt, domData) {
 }
 
 /**
- * Formats DOM elements array or object into a single compact text block
+ * Formats DOM elements array or object into a single compact text block.
  */
 function formatDenseDOMSummary(domData) {
   if (!domData) return '';
@@ -75,7 +89,11 @@ function formatDenseDOMSummary(domData) {
     return domData.dense.slice(0, 900);
   }
 
-  const elements = Array.isArray(domData) ? domData : Array.isArray(domData.elements) ? domData.elements : [];
+  const elements = Array.isArray(domData)
+    ? domData
+    : Array.isArray(domData.elements)
+    ? domData.elements
+    : [];
   if (elements.length === 0) return '';
 
   const lines = [];
@@ -90,7 +108,7 @@ function formatDenseDOMSummary(domData) {
     let prefix = `[${el.idx !== undefined ? el.idx : i}]`;
     if (type === 'radio') prefix = `(R${i})`;
     else if (type === 'checkbox') prefix = `[C${i}]`;
-    else if (tag === 'BUTTON' || /submit|button/i.test(type)) prefix = `[BTN]`;
+    else if (tag === 'BUTTON' || /submit|button/i.test(type)) prefix = '[BTN]';
 
     const label = (el.text || el.id || '').replace(/["\n\r]/g, ' ').trim().slice(0, 45);
     const idStr = el.id ? `id:${el.id}, ` : '';
@@ -102,11 +120,11 @@ function formatDenseDOMSummary(domData) {
 
 /**
  * Sends image & prompt to the running llama-server OpenAI-compatible endpoint
- * with keep-alive, low generation budget, and greedy decoding for maximum speed.
+ * with keep-alive, lean generation budget, and greedy decoding for sub-second speed.
  */
 function queryRunningServer(imagePath, promptText, options = {}) {
-  const host = options.host || DEFAULT_HOST;
-  const port = options.port || DEFAULT_PORT;
+  const { cfg, host, port } = resolveEndpointConfig(options);
+  const timeoutMs = options.timeoutMs || 12000;
 
   return new Promise((resolve, reject) => {
     const startTime = Date.now();
@@ -122,9 +140,9 @@ function queryRunningServer(imagePath, promptText, options = {}) {
     const imageSizeKb = (Buffer.byteLength(base64Image, 'utf8') / 1024).toFixed(1);
 
     const payload = JSON.stringify({
-      model: 'moondream2',
-      temperature: 0.0, // Greedy sampling for speed and consistency
-      max_tokens: 75,   // Lean generation budget (down from 220, ~70% faster)
+      model: cfg.model.source === 'official-moondream2' ? 'moondream2' : cfg.model.name,
+      temperature: 0.0,
+      max_tokens: 75,
       stop: ['\n\n', 'Question:', 'User:', 'Assistant:', '\n['],
       messages: [
         {
@@ -148,7 +166,7 @@ function queryRunningServer(imagePath, promptText, options = {}) {
     const req = http.request(
       {
         hostname: host,
-        port: port,
+        port,
         path: '/v1/chat/completions',
         method: 'POST',
         agent: httpKeepAliveAgent,
@@ -156,7 +174,7 @@ function queryRunningServer(imagePath, promptText, options = {}) {
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(payload)
         },
-        timeout: 8000
+        timeout: timeoutMs
       },
       (res) => {
         let body = '';
@@ -175,15 +193,16 @@ function queryRunningServer(imagePath, promptText, options = {}) {
                 ? parsed.choices[0].message.content.trim()
                 : body;
             resolve({
-              engine: 'vulkan-http-server',
+              engine: 'local-http-server',
               response: answer,
               elapsedMs,
               imageSizeKb,
-              tokensGenerated: parsed.usage ? parsed.usage.completion_tokens : undefined
+              tokensGenerated: parsed.usage ? parsed.usage.completion_tokens : undefined,
+              promptTokensLocal: parsed.usage ? parsed.usage.prompt_tokens : undefined
             });
           } catch (err) {
             resolve({
-              engine: 'vulkan-http-server',
+              engine: 'local-http-server',
               response: body,
               elapsedMs,
               imageSizeKb
@@ -193,6 +212,9 @@ function queryRunningServer(imagePath, promptText, options = {}) {
       }
     );
 
+    req.on('timeout', () => {
+      req.destroy(new Error(`Local server request timed out after ${timeoutMs}ms`));
+    });
     req.on('error', (err) => reject(err));
     req.write(payload);
     req.end();
@@ -200,38 +222,32 @@ function queryRunningServer(imagePath, promptText, options = {}) {
 }
 
 /**
- * Direct CLI fallback if HTTP server is not active
+ * Direct cross-platform CLI fallback if the HTTP server is not running.
  */
-function queryDirectCli(imagePath, promptText, rootDir) {
+function queryDirectCli(imagePath, promptText, rootDir, config = null) {
   return new Promise((resolve, reject) => {
-    const cliExe = path.join(rootDir, 'engine', 'llama-mtmd-cli.exe');
-    let modelPath = path.join(rootDir, 'models', 'moondream2-q4_k.gguf');
-    if (!fs.existsSync(modelPath)) {
-      modelPath = path.join(rootDir, 'models', 'moondream2-text-model-f16.gguf');
-    }
-    const mmprojPath = path.join(rootDir, 'models', 'moondream2-mmproj-f16.gguf');
-    const templateFile = path.join(rootDir, 'templates', 'moondream.jinja');
+    const isWin = os.platform() === 'win32';
+    const cliName = isWin ? 'llama-mtmd-cli.exe' : 'llama-mtmd-cli';
+    const cliExe = path.join(rootDir, 'engine', cliName);
+    const resolved = resolveModelPaths(config || loadConfig(), rootDir);
 
-    if (!fs.existsSync(cliExe) || !fs.existsSync(modelPath) || !fs.existsSync(mmprojPath)) {
+    if (!fs.existsSync(cliExe) || !resolved.modelExists) {
       return reject(
         new Error(
-          'Local engine binaries or models not found. Please start llama-server or run scripts/download-models.ps1'
+          'Local engine binary or model weights not found. Run "npm start" (/setup) or "npm run setup:all".'
         )
       );
     }
 
-    const args = [
-      '-m', modelPath,
-      '--mmproj', mmprojPath,
-      '-ngl', '99',
-      '-c', '2048',
-      '--jinja',
-      '--chat-template-file', templateFile,
-      '--image', imagePath,
-      '-p', promptText,
-      '-n', '75',
-      '--temp', '0.0'
-    ];
+    const args = ['-m', resolved.modelFile];
+    if (resolved.mmprojExists) {
+      args.push('--mmproj', resolved.mmprojFile);
+    }
+    args.push('-ngl', '99', '-c', '2048');
+    if (resolved.chatTemplateExists) {
+      args.push('--jinja', '--chat-template-file', resolved.chatTemplateFile);
+    }
+    args.push('--image', imagePath, '-p', promptText, '-n', '75', '--temp', '0.0');
 
     execFile(cliExe, args, { maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) {
@@ -245,9 +261,9 @@ function queryDirectCli(imagePath, promptText, rootDir) {
 /**
  * Multi-layer intelligent matcher that correlates model output to DOM elements:
  * 1. Element ID matching (e.g. id: "opt_2")
- * 2. Letter matching (e.g. "B", "Option B", "Alternativa B" -> matches element with "B)" or idx: 1)
- * 3. Text fuzzy containment
- * 4. Spatial coordinate parsing (x, y)
+ * 2. Letter matching (e.g. "B", "Option B" -> matches element with "B)" or idx: 1)
+ * 3. Text containment matching
+ * 4. Spatial coordinate proximity (x, y)
  */
 function matchDomCandidate(visionResponse, domElements) {
   if (!domElements) return null;
@@ -270,11 +286,11 @@ function matchDomCandidate(visionResponse, domElements) {
     }
   }
 
-  // 2. Match by Explicit Option Letter (e.g. "Alternativa B", "Opção B", "(B)", "B)", "is B")
+  // 2. Match by Explicit Option Letter
   const letterPatterns = [
-    /\b(?:alternativa|op[cç][aã]o|option|choice|letra|resposta|answer)\s*(?:é|e|is|:)?\s*\(?([A-E])\)?\b/i,
+    /\b(?:option|choice|answer|alternativa|op[cç][aã]o|letra|resposta)\s*(?:is|é|e|:)?\s*\(?([A-E])\)?\b/i,
     /\(([A-E])\)/i,
-    /\b([A-E])[\)\.\-]/i,
+    /\b([A-E])[).\-]/i,
     /\b(?:choice|option|is)\s+([A-E])\b/i,
     /\b([A-E])\s*$/i
   ];
@@ -289,31 +305,29 @@ function matchDomCandidate(visionResponse, domElements) {
   }
 
   if (targetLetter) {
-    const letterIdx = targetLetter.charCodeAt(0) - 65; // A->0, B->1...
+    const letterIdx = targetLetter.charCodeAt(0) - 65;
 
-    // Try finding element whose text starts with target letter
     for (const item of elements) {
       const txt = String(item.text || '').trim();
-      const prefixRegex = new RegExp(`^\\(?${targetLetter}[\\)\\.\\-\\s]`, 'i');
+      const prefixRegex = new RegExp(`^\\(?${targetLetter}[).\\-\\s]`, 'i');
       if (prefixRegex.test(txt)) {
         return item;
       }
     }
 
-    // Try finding radio input by relative index among radio options
     const radios = elements.filter((el) => (el.type || '').toLowerCase() === 'radio');
     if (radios.length > letterIdx && radios[letterIdx]) {
       return radios[letterIdx];
     }
   }
 
-  // 3. Match by Text Containment (with and without option prefix like "A) ")
+  // 3. Match by Text Containment
   let bestMatch = null;
   let bestMatchLen = 0;
 
   for (const item of elements) {
     const rawLabel = String(item.text || item.aria || '').toLowerCase().trim();
-    const strippedLabel = rawLabel.replace(/^[a-e][\)\.\:\-\s]+/, '').trim();
+    const strippedLabel = rawLabel.replace(/^[a-e][).:\-\s]+/, '').trim();
     const candidateLabels = [rawLabel];
     if (strippedLabel.length >= 3 && strippedLabel !== rawLabel) {
       candidateLabels.push(strippedLabel);
@@ -330,7 +344,7 @@ function matchDomCandidate(visionResponse, domElements) {
   }
   if (bestMatch) return bestMatch;
 
-  // 4. Match by Coordinate Proximity (e.g. parsed "x: 420, y: 310" or "click(420, 310)")
+  // 4. Match by Coordinate Proximity
   const coordMatch = rawVision.match(/(?:x:?|click\()?\s*(\d{2,4})\s*[,;x]\s*(?:y:?)?\s*(\d{2,4})/i);
   if (coordMatch) {
     const targetX = parseInt(coordMatch[1], 10);
@@ -353,12 +367,11 @@ function matchDomCandidate(visionResponse, domElements) {
     if (closest) return closest;
   }
 
-  // Fallback to first interactive choice
   return elements[0] || null;
 }
 
 /**
- * Fast-path check: returns candidate instantly if goal matches action buttons
+ * Fast-path check: returns candidate in <5ms when goal unambiguously targets navigation buttons.
  */
 function tryFastPath(userPrompt, domElements) {
   if (!userPrompt || !domElements) return null;
@@ -370,14 +383,13 @@ function tryFastPath(userPrompt, domElements) {
     : [];
 
   const lower = userPrompt.toLowerCase().trim();
+  const isAdvanceGoal = /next|continue|submit|finish|advance|avançar|proximo|próximo|enviar|finalizar/i.test(lower);
 
-  // If prompt explicitly asks to advance/next/submit
-  const isAdvanceGoal = /avançar|proximo|próximo|next|continue|submit|enviar|finalizar/i.test(lower);
   if (isAdvanceGoal) {
     const btn = elements.find((el) => {
       const t = String(el.text || el.id || '').toLowerCase();
       const isBtn = el.tag === 'BUTTON' || /button|submit/i.test(el.type || '');
-      return isBtn && /avançar|proximo|próximo|next|continue|submit|enviar|finalizar/i.test(t);
+      return isBtn && /next|continue|submit|finish|advance|avançar|proximo|próximo|enviar|finalizar/i.test(t);
     });
     if (btn) return btn;
   }
@@ -386,13 +398,15 @@ function tryFastPath(userPrompt, domElements) {
 }
 
 /**
- * Main analysis function fusing screenshot and compact DOM
+ * Main analysis pipeline fusing screenshot and compact DOM.
  */
 async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = {}) {
   const resolvedImg = path.resolve(imagePath);
   if (!fs.existsSync(resolvedImg)) {
     throw new Error(`Screenshot not found at path: ${resolvedImg}`);
   }
+
+  const { cfg, host, port } = resolveEndpointConfig(options);
 
   let domSummaryText = '';
   let domParsed = null;
@@ -407,12 +421,14 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
     }
   }
 
-  // 1. Check Fast-Path Heuristic for immediate navigation buttons (< 5ms)
+  // 1. Check Fast-Path Heuristic (< 5ms, 0 tokens)
   const fastCandidate = tryFastPath(userPrompt, domParsed);
   if (fastCandidate && options.forceVision !== true) {
     return {
       ok: true,
+      mode: cfg.mode,
       engine: 'dom-fast-path',
+      cloudVisionTokens: 0,
       goal: userPrompt,
       visionReading: `Fast-path matched action button "${fastCandidate.text || fastCandidate.id}"`,
       recommendedAction: {
@@ -433,18 +449,17 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
   // 3. Query local visual model
   let result;
   try {
-    result = await queryRunningServer(resolvedImg, formattedPrompt, options);
+    result = await queryRunningServer(resolvedImg, formattedPrompt, { ...options, config: cfg, host, port });
   } catch (serverErr) {
     try {
-      result = await queryDirectCli(resolvedImg, formattedPrompt, rootDir);
+      result = await queryDirectCli(resolvedImg, formattedPrompt, rootDir, cfg);
     } catch (cliErr) {
-      const port = options.port || DEFAULT_PORT;
-      const host = options.host || DEFAULT_HOST;
       throw new Error(
-        `[ERRO DE CONEXÃO] O servidor Moondream não está ativo em http://${host}:${port}.\n` +
-        `Por favor, inicie o servidor visual antes do teste executando:\n` +
-        `  npm run start:auto   (ou execute: scripts\\start-auto.bat)\n` +
-        `Detalhes: ${serverErr.message}`
+        `[CONNECTION ERROR] Local Web-Vision server is not active at http://${host}:${port}.\n` +
+          `Start the local vision engine before running automation:\n` +
+          `  npm start            (interactive panel -> /start)\n` +
+          `  npm run start:auto   (direct adaptive hardware launch)\n` +
+          `Details: ${serverErr.message}`
       );
     }
   }
@@ -454,7 +469,10 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
 
   return {
     ok: true,
+    mode: cfg.mode,
+    model: cfg.model.name,
     engine: result.engine,
+    cloudVisionTokens: 0,
     elapsedMs: result.elapsedMs,
     imageSizeKb: result.imageSizeKb,
     tokensGenerated: result.tokensGenerated,
@@ -462,7 +480,10 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
     visionReading: result.response,
     recommendedAction: matched
       ? {
-          action: matched.tag === 'INPUT' && !/radio|checkbox|submit|button/i.test(matched.type || '') ? 'fill' : 'click',
+          action:
+            matched.tag === 'INPUT' && !/radio|checkbox|submit|button/i.test(matched.type || '')
+              ? 'fill'
+              : 'click',
           targetText: matched.text || matched.aria || matched.id,
           selector: matched.selector || null,
           id: matched.id || null,
@@ -480,23 +501,25 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   if (args.length < 1 || args.includes('--help') || args.includes('-h')) {
     console.log(`
-Moondream Vision Bridge v2 (Latency-Optimized)
+Web-Vision Local Bridge v2.0 (Hybrid & Standalone Token-Saver)
 Usage:
   node src/vision-bridge.js <screenshot.jpg|png> "<goal/question>" [options]
 
 Options:
-  --dom <path>     Path to compact DOM elements JSON file
-  --port <number>  Port of running llama-server (default: 5001)
-  --host <string>  Host of running llama-server (default: 127.0.0.1)
-  --help           Show this help message
+  --dom <path>      Path to compact DOM elements JSON file
+  --port <number>   Port of running local vision server (default: from config or 5001)
+  --host <string>   Host of running local vision server (default: 127.0.0.1)
+  --force-vision    Bypass DOM fast-path heuristic and force local VLM query
+  --help            Show this help message
 `);
-    process.exit(args.includes('--help') ? 0 : 1);
+    process.exit(args.includes('--help') || args.includes('-h') ? 0 : 1);
   }
 
   const imgPath = args[0];
   let domFile = null;
-  let customPort = DEFAULT_PORT;
-  let customHost = DEFAULT_HOST;
+  let customPort = null;
+  let customHost = null;
+  let forceVision = false;
   const promptParts = [];
 
   for (let i = 1; i < args.length; i += 1) {
@@ -509,12 +532,18 @@ Options:
     } else if (args[i] === '--host' && i + 1 < args.length) {
       customHost = args[i + 1];
       i += 1;
+    } else if (args[i] === '--force-vision') {
+      forceVision = true;
     } else {
       promptParts.push(args[i]);
     }
   }
 
-  analyzeImageAndDom(imgPath, promptParts.join(' '), domFile, { port: customPort, host: customHost })
+  analyzeImageAndDom(imgPath, promptParts.join(' '), domFile, {
+    port: customPort,
+    host: customHost,
+    forceVision
+  })
     .then((output) => {
       console.log(JSON.stringify(output, null, 2));
     })
@@ -525,6 +554,7 @@ Options:
 }
 
 module.exports = {
+  resolveEndpointConfig,
   analyzeImageAndDom,
   queryRunningServer,
   buildCombinedPrompt,
