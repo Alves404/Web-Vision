@@ -114,7 +114,7 @@ function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
 
   // 1. Scroll element into view so the user clearly sees it
   try {
-    highlightBox.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    highlightBox.scrollIntoView({ behavior: options.verify ? 'smooth' : 'auto', block: 'center', inline: 'nearest' });
   } catch (e) {
     highlightBox.scrollIntoView(true);
   }
@@ -144,8 +144,9 @@ function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
     const rect = target.getBoundingClientRect();
     const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     if (!target.contains(top)) return { ok: false, error: 'Target obscured or outside viewport' };
-    const currentLabel = window.resolveElementText?.(target) || target.innerText || target.value || '';
-    if (options.expectedText && currentLabel.trim().slice(0, 60) !== options.expectedText) {
+    const currentLabel = window.resolveElementText?.(target) || target.innerText || target.value || target.getAttribute?.('aria-label') || '';
+    const expectedLabel = options.expectedText ? String(options.expectedText).trim().slice(0, 60) : '';
+    if (expectedLabel && currentLabel.trim().slice(0, 60) !== expectedLabel) {
       return { ok: false, error: 'Target label changed' };
     }
     const selectable = target.tagName === 'INPUT' && /^(radio|checkbox)$/.test(target.type);

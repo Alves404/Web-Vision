@@ -327,8 +327,14 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
   }
 
   if (imagePath === '-' || options.domOnly) {
-    return { ok: false, engine: 'dom-only', cloudVisionTokens: 0, confidence: 'none',
-      recommendedAction: { action: 'abstain', reason: 'capture_required' } };
+    return {
+      ok: false,
+      engine: 'dom-only',
+      cloudVisionTokens: 0,
+      confidence: 'none',
+      elapsedMs: Math.round(performance.now() - start),
+      recommendedAction: { action: 'abstain', reason: 'capture_required' }
+    };
   }
   const resolvedImg = path.resolve(imagePath);
   if (!fs.existsSync(resolvedImg)) throw new Error('Screenshot not found at path: ' + resolvedImg);

@@ -70,7 +70,9 @@ module.exports = async function hybridTests(runTest, runProcess) {
       const output = JSON.parse(cli.stdout);
       assert.equal(output.recommendedAction.x, 160);
       assert(!('visionReading' in output));
-      assert.equal((await analyzeImageAndDom('-', 'Select', dom)).recommendedAction.action, 'abstain');
+      const domOnly = await analyzeImageAndDom('-', 'Select', dom);
+      assert.equal(domOnly.recommendedAction.action, 'abstain');
+      assert.equal(typeof domOnly.elapsedMs, 'number');
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
       const config = { host: '127.0.0.1', port: server.address().port, cache: true };
@@ -101,10 +103,12 @@ module.exports = async function hybridTests(runTest, runProcess) {
   await runTest('Browser helpers preserve question metadata and verify native selections without double clicks', async () => {
     const rect = { left: 100, top: 80, width: 100, height: 60, right: 200, bottom: 140 };
     let clicks = 0;
+    let lastScrollBehavior = null;
     const item = {
       tagName: 'INPUT', id: 'agree', type: 'checkbox', isConnected: true, checked: false, style: {},
       matches: () => false, closest: () => null, contains: el => el === item,
-      getBoundingClientRect: () => rect, getClientRects: () => [rect], scrollIntoView() {},
+      getBoundingClientRect: () => rect, getClientRects: () => [rect],
+      scrollIntoView(opts) { lastScrollBehavior = opts?.behavior || null; },
       getAttribute: key => key === 'type' ? 'checkbox' : null,
       click() { clicks++; this.checked = !this.checked; }
     };
@@ -145,5 +149,20 @@ module.exports = async function hybridTests(runTest, runProcess) {
     document.querySelectorAll = () => [button];
     assert.equal(window.advanceWithVisualFeedback().status, 'confirmation_required');
     assert.equal(clicks, 2);
+
+    const longText = 'A'.repeat(72);
+    const ariaBtn = { ...button, id: 'icon-next', innerText: '', getAttribute: k => k === 'aria-label' ? 'Next' : null,
+      contains: el => el === ariaBtn };
+    const longBtn = { ...button, id: 'long-btn', innerText: longText, contains: el => el === longBtn };
+    document.elementFromPoint = () => ariaBtn;
+    document.getElementById = id => id === 'icon-next' ? ariaBtn : longBtn;
+    const prevResolver = window.resolveElementText;
+    window.resolveElementText = undefined;
+    const syncAria = window.highlightAndSelect('icon-next', 150, 110, { expectedText: 'Next' });
+    assert.equal(syncAria.ok, true);
+    assert.equal(lastScrollBehavior, 'auto');
+    document.elementFromPoint = () => longBtn;
+    assert.equal(window.highlightAndSelect('long-btn', 150, 110, { expectedText: longText }).ok, true);
+    window.resolveElementText = prevResolver;
   });
 };
