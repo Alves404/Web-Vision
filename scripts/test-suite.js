@@ -20,6 +20,25 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+// Some Windows workspaces allow child processes but deny named pipes.
+function runProcess(command, args, options) {
+  const result = spawnSync(command, args, options);
+  if (process.platform !== 'win32' || result.error?.code !== 'EPERM' || result.pid) return result;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wv-cli-'));
+  const files = ['stdin', 'stdout', 'stderr'].map(name => path.join(dir, name));
+  const handles = [];
+  try {
+    fs.writeFileSync(files[0], options.input || '');
+    files.forEach((file, i) => handles.push(fs.openSync(file, i ? 'w' : 'r')));
+    const child = spawnSync(command, args, { cwd: options.cwd, stdio: handles });
+    if (child.error) throw child.error;
+    return { status: child.status, stdout: fs.readFileSync(files[1], 'utf8'), stderr: fs.readFileSync(files[2], 'utf8') };
+  } finally {
+    handles.forEach(fd => fs.closeSync(fd));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 
 const {
@@ -332,6 +351,8 @@ async function main() {
     assert.strictEqual(matchDomCandidate('Action: click(305, 248)', dom).id, 'opt_my');
   });
 
+  await require('./hybrid-tests')(runTest, runProcess);
+
   await runTest('Benchmark token proof verifies >99% efficiency in ideal Hybrid flow & valid PNG generation', async () => {
     const vt = calculateCloudVisionTokens(1280, 720);
     assert.strictEqual(vt.openaiHighDetail, 1105);
@@ -358,7 +379,7 @@ async function main() {
   await runTest('CLI flags (--version, --help, --hardware, --ide) & JS/Bash syntax validation', () => {
     const cliBin = path.join(PROJECT_ROOT, 'bin', 'web-vision.js');
     for (const flag of ['--version', '--help', '--hardware', '--ide']) {
-      const res = spawnSync(process.execPath, [cliBin, '--no-anim', flag], {
+      const res = runProcess(process.execPath, [cliBin, '--no-anim', flag], {
         encoding: 'utf8',
         cwd: PROJECT_ROOT
       });
@@ -366,7 +387,7 @@ async function main() {
       assert.ok(res.stdout.trim().length > 0);
     }
 
-    const replRes = spawnSync(process.execPath, [cliBin, '--no-anim'], {
+    const replRes = runProcess(process.execPath, [cliBin, '--no-anim'], {
       input: '/help\n/exit\n',
       encoding: 'utf8',
       cwd: PROJECT_ROOT
@@ -376,6 +397,7 @@ async function main() {
 
     const jsFiles = [
       'bin/web-vision.js',
+      'src/action-validation.js',
       'src/cli-panel.js',
       'src/config-store.js',
       'src/dom-extractor.js',
@@ -392,7 +414,7 @@ async function main() {
     ];
 
     for (const rel of jsFiles) {
-      const chk = spawnSync(process.execPath, ['--check', path.join(PROJECT_ROOT, rel)], {
+      const chk = runProcess(process.execPath, ['--check', path.join(PROJECT_ROOT, rel)], {
         encoding: 'utf8'
       });
       assert.strictEqual(chk.status, 0, `Syntax check failed for ${rel}: ${chk.stderr}`);

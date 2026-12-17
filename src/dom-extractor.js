@@ -61,7 +61,7 @@ function resolveElementText(el) {
   // 2. Buttons, Links, Options, General inputs
   const directText = (
     el.innerText ||
-    el.value ||
+    (tag === 'INPUT' && /^(button|submit|reset)$/.test(type) ? el.value : '') ||
     el.getAttribute('aria-label') ||
     el.getAttribute('placeholder') ||
     el.getAttribute('title') ||
@@ -106,7 +106,7 @@ function isNoiseElement(el) {
 /**
  * Detects the active question text currently visible in viewport
  */
-function detectActiveQuestion() {
+function detectActiveQuestion(root = document) {
   const selectors = [
     '.question .qtext',
     '.question-text',
@@ -119,7 +119,7 @@ function detectActiveQuestion() {
   ];
 
   for (const sel of selectors) {
-    const el = document.querySelector(sel);
+    const el = root.querySelector(sel);
     if (el) {
       const rect = el.getBoundingClientRect();
       if (rect.top >= 0 && rect.bottom <= window.innerHeight && el.innerText.trim().length > 5) {
@@ -129,7 +129,7 @@ function detectActiveQuestion() {
   }
 
   // Fallback: look for general prominent heading in main
-  const headings = Array.from(document.querySelectorAll('main h2, main h3, form h2, form h3, fieldset legend'));
+  const headings = Array.from(root.querySelectorAll('main h2, main h3, form h2, form h3, fieldset legend'));
   for (const h of headings) {
     const rect = h.getBoundingClientRect();
     if (rect.top >= 0 && rect.bottom <= window.innerHeight && h.innerText.trim().length > 8) {
@@ -174,18 +174,23 @@ function formatDenseDOM(elements, questionText = null) {
 /**
  * Main DOM extraction function
  */
-function extractCompactDOM(maxElements = 25) {
+function extractCompactDOM(maxElements = 25, root = document) {
   const selector = 'button, a[href], input, select, textarea, [role="button"], [role="checkbox"], [role="radio"], [role="tab"]';
-  const elements = Array.from(document.querySelectorAll(selector));
+  const elements = Array.from(root.querySelectorAll(selector));
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
 
   const results = [];
-  const questionText = detectActiveQuestion();
+  const questionText = detectActiveQuestion(root);
 
   for (let idx = 0; idx < elements.length; idx += 1) {
     const el = elements[idx];
+    if (el.matches(':disabled, [aria-disabled="true"], input[type="password"]') ||
+        el.closest('[inert], [aria-hidden="true"]')) continue;
     const rect = el.getBoundingClientRect();
+    const x = Math.round(rect.left + rect.width / 2);
+    const y = Math.round(rect.top + rect.height / 2);
+    if (!el.contains(document.elementFromPoint(x, y))) continue;
 
     // Filter out invisible, zero-size, or off-screen elements
     if (rect.width < 5 || rect.height < 5) continue;
@@ -209,11 +214,11 @@ function extractCompactDOM(maxElements = 25) {
       idx: results.length,
       tag: el.tagName,
       id: el.id || undefined,
+      role: el.getAttribute('role') || undefined,
       name: el.getAttribute('name') || undefined,
       type: el.getAttribute('type') || undefined,
       text: label || undefined,
-      x: Math.round(rect.left + rect.width / 2),
-      y: Math.round(rect.top + rect.height / 2),
+      x, y,
       width: Math.round(rect.width),
       height: Math.round(rect.height)
     });
@@ -228,9 +233,30 @@ function extractCompactDOM(maxElements = 25) {
   return results;
 }
 
+// JSON transport for MCP. Array properties do not survive JSON serialization.
+// Pass the same visible container UID to evaluate_script and take_screenshot.
+function extractDOMSnapshot(maxElements = 25, root = document) {
+  let region;
+  if (root !== document) {
+    const { left, top, right, bottom, width, height } = root.getBoundingClientRect();
+    if (!root.isConnected || width <= 0 || height <= 0 || left < 0 || top < 0 ||
+        right > window.innerWidth || bottom > window.innerHeight) {
+      throw new Error('Region must be fully visible. Capture a fresh viewport snapshot instead.');
+    }
+    region = { x: Math.round(left), y: Math.round(top), width: Math.round(width), height: Math.round(height) };
+  }
+  const items = extractCompactDOM(maxElements, root);
+  const elements = region ? items.filter(el =>
+    el.x >= region.x && el.y >= region.y &&
+    el.x < region.x + region.width && el.y < region.y + region.height
+  ).map(el => ({ ...el, x: el.x - region.x, y: el.y - region.y })) : items;
+  return { question: items.question, elements, region };
+}
+
 if (typeof window !== 'undefined') {
   Object.assign(window, {
     extractCompactDOM,
+    extractDOMSnapshot,
     resolveElementText,
     isNoiseElement,
     detectActiveQuestion,
@@ -241,6 +267,7 @@ if (typeof window !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     extractCompactDOM,
+    extractDOMSnapshot,
     resolveElementText,
     isNoiseElement,
     detectActiveQuestion,

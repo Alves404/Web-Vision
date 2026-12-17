@@ -9,7 +9,7 @@
 > 2. **Mandatory Foreground Window Focus (`bringToFront: true`):** Always open target URLs with `new_page({ url: "...", background: false })` and **immediately** call `select_page({ pageId: <id>, bringToFront: true })` to bring the tab and browser window to the front of the monitor.
 > 3. **Zero Cloud Vision Tokens:** Execute all visual reasoning locally via the **Web-Vision Local Server (`127.0.0.1:5001`)** using `node src/vision-bridge.js`. Never upload full-resolution screenshots into cloud LLM context windows.
 > 4. **Physical On-Screen Selection:** Highlight and click options live on screen via Chrome DevTools MCP (`evaluate_script` invoking `window.highlightAndSelect` with a glowing `#10b981` green outline).
-> 5. **Autonomous Step Progression:** Advance steps and confirm modal dialogs via `window.advanceWithVisualFeedback`.
+> 5. **Autonomous Step Progression:** Use explicit intent for submission or confirmation via `window.advanceWithVisualFeedback`.
 > 6. **Concise Chat Telemetry:** Emit single-line progress logs per step (e.g., `[OK] Step 1 completed on screen (Option B). Advancing...`).
 
 ---
@@ -32,7 +32,7 @@ sequenceDiagram
     Agent->>Chrome: select_page({ pageId: 2, bringToFront: true })
     Note over Chrome: Maximized foreground window on user's monitor
     Agent->>Chrome: resize_page(1280, 720) + take_screenshot("./current_capture.png")
-    Agent->>Chrome: evaluate_script(window.extractCompactDOM(30))
+    Agent->>Chrome: evaluate_script(window.extractDOMSnapshot(30))
     Chrome-->>Agent: Dense interactive DOM candidates (-98.5% noise)
     Agent->>Bridge: node src/vision-bridge.js ./current_capture.png "<goal>" --dom ./current_dom.json
     Bridge->>LocalVLM: Local HTTP Keep-Alive query (0 cloud tokens)
@@ -115,14 +115,14 @@ node src/vision-bridge.js "./current_capture.png" "Select the primary submit or 
 {
   "tool": "evaluate_script",
   "pageId": 2,
-  "function": "() => window.highlightAndSelect('opt_b', 420, 332, { visualDelayMs: 250, highlightColor: '#10b981' })"
+  "function": "() => window.highlightAndSelect('opt_b', 420, 332, { verify: true, visualDelayMs: 400, highlightColor: '#10b981' })"
 }
 ```
 ```json
 {
   "tool": "evaluate_script",
   "pageId": 2,
-  "function": "() => window.advanceWithVisualFeedback({ visualDelayMs: 200 })"
+  "function": "() => window.advanceWithVisualFeedback({ verify: true, visualDelayMs: 400 })"
 }
 ```
 

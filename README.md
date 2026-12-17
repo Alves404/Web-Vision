@@ -9,7 +9,7 @@
 
 > **Give your primary AI Coding IDE local visual eyes—without burning cloud vision tokens or freezing low-spec hardware.**
 >
-> **Web-Vision** is a hardware-safe, cross-platform (**Linux, Windows, macOS**) local visual AI bridge and DOM-fusion automation engine. It runs a curated, ultra-lightweight **Moondream 2 (`Q4_K_M`)** vision stack locally on your GPU or CPU (`~1.7 GB` disk weights, `~2.1–2.5 GB` active RAM/VRAM) and connects directly to **Google Antigravity IDE (`agy`), Cursor, Claude Code, Windsurf, or VS Code**—delivering **up to 99.27% cloud token efficiency** in Hybrid Mode or **100% zero cloud tokens** in Standalone Local Mode.
+> **Web-Vision** is a hardware-safe, cross-platform (**Linux, Windows, macOS**) local visual AI bridge and DOM-fusion automation engine. It runs a curated, ultra-lightweight **Moondream 2 (`Q4_K_M`)** vision stack locally on your GPU or CPU (`~1.7 GB` disk weights, `~2.1–2.5 GB` active RAM/VRAM) and connects directly to **Google Antigravity IDE (`agy`), OpenAI Codex, Cursor, Claude Code, Windsurf, or VS Code**—delivering **up to 99.27% cloud token efficiency** in Hybrid Mode or **100% zero cloud tokens** in Standalone Local Mode.
 
 <p align="center">
   <img src="docs/assets/benchmark-summary.svg" alt="Web-Vision v2.0 Verified Token Efficiency and Low-Hardware Benchmark" width="100%">
@@ -59,12 +59,14 @@ Web-Vision solves both **token cost** and **hardware accessibility** simultaneou
   ```
 
 ### Option B — Copy-Paste Prompt for Your AI Coding IDE
-Paste the block below directly into **Google Antigravity IDE (`agy`), Cursor, Claude Code, Windsurf, or VS Code Copilot** to let your AI assistant install and wire Web-Vision in Hybrid Mode automatically:
+**OpenAI Codex** users can run `npm run setup:codex` or select Hybrid option 6 in `/setup`. See the [Codex setup and regional capture guide](docs/CODEX.md).
+
+Paste the block below directly into **Google Antigravity IDE (`agy`), OpenAI Codex, Cursor, Claude Code, Windsurf, or VS Code Copilot** to let your AI assistant install and wire Web-Vision in Hybrid Mode automatically:
 
 ```text
 Clone https://github.com/Alves404/Web-Vision.git (or open the local Web-Vision directory),
 inspect my GPU/CPU/RAM hardware profile with `node src/hardware-detector.js`,
-configure Chrome DevTools MCP in visible foreground mode via `npm run setup:mcp`,
+configure Chrome DevTools MCP in visible foreground mode via `npm run setup:codex` for Codex or `npm run setup:mcp` for other clients,
 install the matching hardware-accelerated llama.cpp binary via `npm run setup:engine`,
 download the pinned official Moondream 2 Q4_K vision stack via `npm run download:models`,
 verify the setup with `npm run doctor`, and start the local vision server on port 5001.
@@ -125,7 +127,7 @@ When you run `/setup` (or `/model`), Web-Vision walks you through:
 | `/doctor` | Run pre-flight diagnostics (Node 18+, Chrome, Engine, Weights, MCP, Skill) |
 | `/benchmark` | Run empirical hardware & 99% token-efficiency benchmark on your machine |
 | `/mcp` | Sync foreground Chrome DevTools MCP (`mcp_config.json`) & global agent skill |
-| `/ide` | Print ready-to-copy-paste prompts for Antigravity IDE, Cursor & Claude Code |
+| `/ide` | Print ready-to-copy-paste prompts for Antigravity IDE, Codex, Cursor & Claude Code |
 | `/help` / `/exit` | Show command reference or cleanly stop managed processes and exit |
 
 ---
@@ -145,10 +147,10 @@ MANDATORY FOREGROUND & ZERO-CLOUD-VISION-TOKEN DIRECTIVES:
    `select_page({ pageId, bringToFront: true })` and `resize_page({ pageId, width: 1280, height: 720 })`.
 3. Do NOT dump answer keys in chat.
 4. Inject `src/qa-task-runner.js` and `src/dom-extractor.js` into the active tab and, for each step:
-   - Capture `./current_capture.png` locally and extract `./current_dom.json`.
-   - Query local vision via `node src/vision-bridge.js "./current_capture.png" "<goal>" --dom "./current_dom.json"`.
+   - Capture `./current_capture.png` locally and save window.extractDOMSnapshot(30) to `./current_dom.json`.
+   - Query local vision via `node src/vision-bridge.js "./current_capture.png" "<goal>" --dom "./current_dom.json" --compact`. Stop on abstention.
    - Click choices live on screen using `window.highlightAndSelect` (#10b981 glowing green outline).
-   - Advance steps using `window.advanceWithVisualFeedback`.
+   - Advance with `window.advanceWithVisualFeedback({verify: true})`. Inspect failed transitions before proceeding.
 5. Output only concise 1-line progress updates per step.
 ```
 

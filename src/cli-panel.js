@@ -87,7 +87,7 @@ const SLASH_COMMANDS = [
   { cmd: '/doctor', desc: 'Run pre-flight diagnostics (Node, Chrome, Engine, Weights, MCP)' },
   { cmd: '/benchmark', desc: 'Run hardware footprint & 99% token-efficiency benchmark proof' },
   { cmd: '/mcp', desc: 'Configure foreground Chrome DevTools MCP & global agent skill' },
-  { cmd: '/ide', desc: 'Show copy-paste integration prompt for Antigravity, Cursor & Claude' },
+  { cmd: '/ide', desc: 'Show copy-paste integration prompt for Antigravity, Codex, Cursor & Claude' },
   { cmd: '/clear', desc: 'Clear terminal and redraw panel header' },
   { cmd: '/help', desc: 'List all available slash commands' },
   { cmd: '/exit', desc: 'Gracefully stop managed server and close panel' }
@@ -369,13 +369,13 @@ function printIdeCopyPasteInstructions() {
   console.log(`${ANSI.cyan}${ANSI.bold}============================================================================${ANSI.reset}\n`);
 
   console.log(`${ANSI.bold}1. Copy & Paste to Auto-Install Web-Vision via your AI Coding IDE${ANSI.reset}`);
-  console.log(`${ANSI.gray}   (Works in Google Antigravity IDE / agy, Cursor, Claude Code, Windsurf, VS Code)${ANSI.reset}\n`);
+  console.log(`${ANSI.gray}   (Works in Google Antigravity IDE / agy, Codex, Cursor, Claude Code, Windsurf, VS Code)${ANSI.reset}\n`);
   console.log(`${ANSI.green}----------------------------------------------------------------------------${ANSI.reset}`);
   console.log(
     [
       'Clone https://github.com/Alves404/Web-Vision.git (or open the local Web-Vision folder),',
       'detect my GPU/CPU/RAM hardware profile with `node src/hardware-detector.js`,',
-      'configure Chrome DevTools MCP in visible maximized foreground mode via `npm run setup:mcp`,',
+      'for Codex use the trusted project .codex/config.toml (see docs/CODEX.md), otherwise configure MCP via `npm run setup:mcp`,',
       'install the matching hardware-accelerated llama.cpp engine via `npm run setup:engine`,',
       'download the pinned official Moondream 2 Q4_K vision stack (`npm run download:models`),',
       'verify everything with `npm run doctor`, and start the local vision server on port 5001.'
@@ -396,11 +396,11 @@ function printIdeCopyPasteInstructions() {
       '   `new_page({ url: "...", background: false })` and IMMEDIATELY run',
       '   `select_page({ pageId, bringToFront: true })` and `resize_page({ pageId, width: 1280, height: 720 })`.',
       '2. Inject `src/qa-task-runner.js` and `src/dom-extractor.js` into the active tab.',
-      '3. For each step: capture `./current_capture.png` locally, extract compact DOM to `./current_dom.json`,',
-      '   and run local zero-token vision inference via:',
-      '   `node src/vision-bridge.js "./current_capture.png" "<goal>" --dom "./current_dom.json"`',
-      '4. Physically click targets live on screen with `window.highlightAndSelect` (#10b981 green outline)',
-      '   and advance steps with `window.advanceWithVisualFeedback`.',
+      '3. For each step: capture `./current_capture.png` locally, save window.extractDOMSnapshot(30) via evaluate_script filePath to `./current_dom.json`,',
+      '   and run local vision inference via:',
+      '   `node src/vision-bridge.js "./current_capture.png" "<goal>" --dom "./current_dom.json" --compact`',
+      '4. Stop on abstention or failed verification. Click validated targets live on screen using `window.highlightAndSelect` with verify: true',
+      '   and use explicit intent for submit or confirm with `window.advanceWithVisualFeedback`.',
       '5. Do NOT dump answer keys in chat; output only concise 1-line progress logs per step.'
     ].join('\n')
   );
@@ -769,7 +769,7 @@ async function runSetupWizard(rl, options = {}) {
   console.log(
     `  ${ANSI.brightCyan}[1]${ANSI.reset} ${ANSI.bold}Hybrid Extension Mode (Recommended)${ANSI.reset} — Acts as local visual eyes for your`
   );
-  console.log(`      primary AI IDE (Antigravity, Cursor, Claude Code, Windsurf, Copilot).`);
+  console.log(`      primary AI IDE (Antigravity, Codex, Cursor, Claude Code, Windsurf, Copilot).`);
   console.log(`      ${ANSI.green}Eliminates cloud image uploads for up to 99% token savings.${ANSI.reset}`);
   console.log(
     `  ${ANSI.brightMagenta}[2]${ANSI.reset} ${ANSI.bold}Standalone Local Mode${ANSI.reset} — 100% self-hosted local vision execution (0 cloud tokens).`
@@ -786,13 +786,15 @@ async function runSetupWizard(rl, options = {}) {
     console.log(`    [3] Claude Code`);
     console.log(`    [4] Windsurf`);
     console.log(`    [5] VS Code (GitHub Copilot)`);
-    const ideAns = await askLine(rl, `  Select IDE [1-5] (default: 1): `);
+    console.log("    [6] OpenAI Codex (CLI / IDE)");
+    const ideAns = await askLine(rl, `  Select IDE [1-6] (default: 1): `);
     const ideMap = {
       '1': 'antigravity',
       '2': 'cursor',
       '3': 'claude-code',
       '4': 'windsurf',
-      '5': 'vscode-copilot'
+      '5': 'vscode-copilot',
+      '6': 'codex'
     };
     selectedIde = ideMap[ideAns] || 'antigravity';
   }

@@ -85,7 +85,7 @@ function inspectFormState() {
  * Allows the user watching the screen to see exactly what option was answered without HUD overlays.
  */
 function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
-  const visualDelayMs = options.visualDelayMs !== undefined ? options.visualDelayMs : 250;
+  const visualDelayMs = options.visualDelayMs !== undefined ? options.visualDelayMs : 400;
   const highlightColor = options.highlightColor || '#10b981';
 
   try {
@@ -100,17 +100,17 @@ function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
     if (target) method = 'element_id';
   }
 
-  if (!target && typeof coordinateX === 'number' && typeof coordinateY === 'number') {
-    target = document.elementFromPoint(coordinateX, coordinateY);
+  if (!inputId && !target && typeof coordinateX === 'number' && typeof coordinateY === 'number') {
+    target = document.elementFromPoint(coordinateX, coordinateY)?.closest('input, button, select, textarea, a[href], [role=button], [role=radio], [role=checkbox]');
     if (target) method = 'coordinates';
   }
 
-  if (!target) {
+  if (!canInteract(target)) {
     return { ok: false, error: 'Target element not found' };
   }
 
   // Find container or label for broader highlight if element is a small radio button
-  const highlightBox = target.closest('label') || target.parentElement || target;
+  const highlightBox = target.closest('label') || target;
 
   // 1. Scroll element into view so the user clearly sees it
   try {
@@ -122,6 +122,7 @@ function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
   // 2. Apply temporary luminous highlight on the element itself
   const origOutline = highlightBox.style.outline;
   const origBoxShadow = highlightBox.style.boxShadow;
+  const origRadius = highlightBox.style.borderRadius;
   const origTransition = highlightBox.style.transition;
 
   highlightBox.style.transition = 'outline 0.15s ease-in-out, box-shadow 0.15s ease-in-out';
@@ -129,34 +130,69 @@ function highlightAndSelect(inputId, coordinateX, coordinateY, options = {}) {
   highlightBox.style.boxShadow = `0 0 14px ${highlightColor}`;
   highlightBox.style.borderRadius = '4px';
 
-  // 3. Mark checked and dispatch events immediately
-  if (target.tagName === 'INPUT' && (target.type === 'radio' || target.type === 'checkbox')) {
-    target.checked = true;
+  function restore() {
+    highlightBox.style.outline = origOutline;
+    highlightBox.style.boxShadow = origBoxShadow;
+    highlightBox.style.transition = origTransition;
+    highlightBox.style.borderRadius = origRadius;
   }
-  target.dispatchEvent(new Event('input', { bubbles: true }));
-  target.dispatchEvent(new Event('change', { bubbles: true }));
-  target.click();
 
-  // 4. Clean up visual highlight quickly so next screenshot is clean
-  setTimeout(() => {
-    try {
-      highlightBox.style.outline = origOutline;
-      highlightBox.style.boxShadow = origBoxShadow;
-      highlightBox.style.transition = origTransition;
-    } catch (e) {
-      // Ignore cleanup error if DOM detached
+  function perform() {
+    if (!canInteract(target) || (inputId && document.getElementById(inputId) !== target)) {
+      return { ok: false, error: 'Target changed before click' };
     }
-  }, Math.max(visualDelayMs, 200));
+    const rect = target.getBoundingClientRect();
+    const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    if (!target.contains(top)) return { ok: false, error: 'Target obscured or outside viewport' };
+    const currentLabel = window.resolveElementText?.(target) || target.innerText || target.value || '';
+    if (options.expectedText && currentLabel.trim().slice(0, 60) !== options.expectedText) {
+      return { ok: false, error: 'Target label changed' };
+    }
+    const selectable = target.tagName === 'INPUT' && /^(radio|checkbox)$/.test(target.type);
+    // Native click handles state and input/change events exactly once.
+    if (!selectable || !target.checked) target.click();
+    return {
+      ok: !selectable || target.checked, method, id: target.id || null, tag: target.tagName,
+      x: coordinateX, y: coordinateY, visualPaced: true,
+      verified: selectable ? target.checked : null
+    };
+  }
 
-  return {
-    ok: true,
-    method,
-    id: inputId || target.id || null,
-    tag: target.tagName,
-    x: coordinateX,
-    y: coordinateY,
-    visualPaced: true
-  };
+  if (options.verify) {
+    return (async () => {
+      try {
+        await new Promise(resolve => setTimeout(resolve, visualDelayMs));
+        const result = perform();
+        if (!result.ok) return result;
+        const { stable } = await waitForStableDOM();
+        if (result.verified !== null) result.verified = target.isConnected && target.checked;
+        return { ...result, stable, ok: stable && result.verified !== false };
+      } finally {
+        restore();
+      }
+    })();
+  }
+  setTimeout(restore, Math.max(visualDelayMs, 200));
+  return perform();
+}
+
+function canInteract(el) {
+  return !!el && el.isConnected && !el.matches(':disabled, [aria-disabled="true"]') &&
+    !el.closest('[inert], [hidden], [aria-hidden="true"]') &&
+    el.getClientRects().length > 0 && window.getComputedStyle(el).visibility === 'visible' &&
+    window.getComputedStyle(el).opacity !== '0';
+}
+
+function navigationIntent(text) {
+  const label = String(text || '').toLowerCase().trim().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[-_]+/g, ' ')
+    .replace(/^(?:click(?: on)? |press |clique (?:em |no )?|btn )/, '')
+    .replace(/(?: to advance|[.!→»]+)$/, '').trim();
+  if (/^(next|advance|continue|avancar|continuar|proxim[oa])(?: (?:question|step|page|questao|pagina|etapa))?$/.test(label)) return 'next';
+  if (/^(submit|send|enviar)(?: (?:form|formulario|answers|respostas))?$/.test(label)) return 'submit';
+  if (/^(finish|finalizar|concluir)$/.test(label)) return 'finish';
+  if (/^(confirm|confirmar|yes|sim|ok)$/.test(label)) return 'confirm';
+  return null;
 }
 
 /**
@@ -170,48 +206,38 @@ function selectChoice(inputId, coordinateX, coordinateY) {
  * Browser-injected function: Advances or confirms step with lightweight visual outline
  */
 function advanceWithVisualFeedback(options = {}) {
-  const visualDelayMs = options.visualDelayMs !== undefined ? options.visualDelayMs : 200;
-
-  // 1. Check for open confirmation modal first
-  const confirmBtn = document.querySelector(
-    '.modal.show button.btn-primary, .modal.fade.in button.btn-primary, [role="dialog"] button.btn-primary, input[id^="id_yuiconfirmyes"], button.btn-confirm'
-  );
-  if (confirmBtn) {
-    confirmBtn.style.outline = '3px solid #f59e0b';
-    confirmBtn.click();
-    return { status: 'modal_confirmed', label: confirmBtn.innerText || confirmBtn.value };
+  const intent = options.intent || 'next';
+  const dialogs = Array.from(document.querySelectorAll('dialog[open], .modal.show, .modal.in, [role="dialog"]')).filter(canInteract);
+  if (dialogs.length > 1) return { ok: false, status: 'ambiguous' };
+  const [dialog] = dialogs;
+  if (dialog && intent !== 'confirm') return { ok: false, status: 'confirmation_required' };
+  if (!dialog && intent === 'confirm') return { ok: false, status: 'no_dialog' };
+  const buttons = Array.from((dialog || document).querySelectorAll('button, input[type="submit"], input[type="button"], a.btn, [role="button"]'));
+  const label = el => (el.innerText || el.value || el.getAttribute('aria-label') || '').trim();
+  const targets = buttons.filter(el => canInteract(el) && navigationIntent(label(el)) === intent);
+  if (targets.length !== 1) return { ok: false, status: targets.length ? 'ambiguous' : 'no_target_found' };
+  const target = targets[0];
+  const rect = target.getBoundingClientRect();
+  const initialUrl = window.location.href;
+  const initialQuestion = window.detectActiveQuestion?.();
+  if (!target.id && !target.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))) {
+    return { ok: false, status: 'blocked' };
   }
-
-  // 2. Look for explicit Next or Submit buttons
-  const buttons = Array.from(document.querySelectorAll('button, input[type="submit"], input[type="button"], a.btn'));
-  const targetBtn = buttons.find((b) => {
-    const text = (b.innerText || b.value || '').toUpperCase();
-    return (
-      text.includes('NEXT') ||
-      text.includes('AVANÇAR') ||
-      text.includes('SUBMIT') ||
-      text.includes('ENVIAR') ||
-      text.includes('FINISH') ||
-      text.includes('PROXIMO') ||
-      text.includes('PRÓXIMO')
-    );
-  });
-
-  if (targetBtn) {
-    const label = (targetBtn.innerText || targetBtn.value).trim();
-
-    try {
-      targetBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch (e) {
-      targetBtn.scrollIntoView(true);
-    }
-
-    targetBtn.style.outline = '3px solid #3b82f6';
-    targetBtn.click();
-    return { status: 'button_clicked', label, visualDelayMs };
-  }
-
-  return { status: 'no_target_found' };
+  const result = highlightAndSelect(target.id, rect.left + rect.width / 2, rect.top + rect.height / 2,
+    { ...options, expectedText: label(target) });
+  const report = res => {
+    const changed = dialog ? !canInteract(dialog) :
+      window.location.href !== initialUrl || !target.isConnected ||
+      (initialQuestion && window.detectActiveQuestion?.() !== initialQuestion);
+    const verified = !!(res.ok && changed);
+    return {
+      ...res, label: label(target), verified,
+      ok: options.verify ? verified : res.ok,
+      status: !res.ok ? 'blocked' : options.verify && !verified ? 'unverified' :
+        dialog ? 'modal_confirmed' : 'button_clicked'
+    };
+  };
+  return options.verify ? Promise.resolve(result).then(report) : report(result);
 }
 
 /**
@@ -219,22 +245,17 @@ function advanceWithVisualFeedback(options = {}) {
  */
 function waitForStableDOM(maxWaitMs = 1200, checkIntervalMs = 150) {
   return new Promise((resolve) => {
-    let lastDomSize = document.body ? document.body.innerHTML.length : 0;
-    let stableCount = 0;
     const start = Date.now();
-
+    let lastMutation = start;
+    const observer = new MutationObserver(() => { lastMutation = Date.now(); });
+    observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     const interval = setInterval(() => {
-      const currentSize = document.body ? document.body.innerHTML.length : 0;
-      if (currentSize === lastDomSize) {
-        stableCount += 1;
-      } else {
-        stableCount = 0;
-        lastDomSize = currentSize;
-      }
-
-      if (stableCount >= 2 || Date.now() - start >= maxWaitMs) {
+      const elapsedMs = Date.now() - start;
+      const stable = Date.now() - lastMutation >= checkIntervalMs * 2;
+      if (stable || elapsedMs >= maxWaitMs) {
         clearInterval(interval);
-        resolve({ stable: true, elapsedMs: Date.now() - start });
+        observer.disconnect();
+        resolve({ stable, elapsedMs });
       }
     }, checkIntervalMs);
   });
@@ -269,6 +290,7 @@ if (typeof module !== 'undefined' && module.exports) {
     highlightAndSelect,
     selectChoice,
     advanceWithVisualFeedback,
+    navigationIntent,
     advanceOrConfirmStep
   };
 }

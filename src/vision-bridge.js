@@ -7,7 +7,7 @@
  *
  * Key Highlights:
  * - Hybrid Mode (Default): Sends ultra-compact ~40-50 token JSON actions to your
- *   primary AI IDE (Antigravity, Cursor, Claude Code, Windsurf, Copilot), cutting
+ *   primary AI IDE (Antigravity, Codex, Cursor, Claude Code, Windsurf, Copilot), cutting
  *   cloud token consumption by up to 99%.
  * - Standalone Mode: Runs 100% locally with 0 external cloud tokens.
  * - Cross-platform (Linux, macOS, Windows) with HTTP Keep-Alive pooling.
@@ -22,6 +22,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
+const { createHash } = require('crypto');
+const { validateAction, matchDomCandidate, tryFastPath } = require('./action-validation');
+
+// One short-lived entry for embedded callers. Never persist page data to disk.
+let lastInference;
 const { execFile } = require('child_process');
 
 const { loadConfig, resolveModelPaths } = require('./config-store');
@@ -73,7 +78,7 @@ function buildCombinedPrompt(userPrompt, domData) {
   }
 
   if (denseText) {
-    return `Goal: ${baseGoal}\nAvailable Options:\n${denseText}\nIdentify the best choice and return: Choice: <label> | ID: <id> | Action: click(x, y)`;
+    return `Goal: ${baseGoal}\nAvailable Options:\n${denseText}\nReturn exact fields: Choice: <label> | ID: <id> | Action: click(x, y). Use capture-relative CSS coordinates. Omit unavailable fields. If uncertain return ABSTAIN.`;
   }
 
   return `Goal: ${baseGoal}\nIdentify the target button or choice and return: Action: click(x, y)`;
@@ -136,7 +141,7 @@ function queryRunningServer(imagePath, promptText, options = {}) {
         ? 'image/webp'
         : 'image/png';
 
-    const base64Image = fs.readFileSync(imagePath).toString('base64');
+    const base64Image = (options.imageBytes || fs.readFileSync(imagePath)).toString('base64');
     const imageSizeKb = (Buffer.byteLength(base64Image, 'utf8') / 1024).toFixed(1);
 
     const payload = JSON.stringify({
@@ -182,6 +187,7 @@ function queryRunningServer(imagePath, promptText, options = {}) {
           body += chunk;
         });
         res.on('end', () => {
+          if (res.statusCode !== 200) return reject(new Error('Vision server HTTP ' + res.statusCode));
           const elapsedMs = Date.now() - startTime;
           try {
             const parsed = JSON.parse(body);
@@ -229,9 +235,10 @@ function queryDirectCli(imagePath, promptText, rootDir, config = null) {
     const isWin = os.platform() === 'win32';
     const cliName = isWin ? 'llama-mtmd-cli.exe' : 'llama-mtmd-cli';
     const cliExe = path.join(rootDir, 'engine', cliName);
-    const resolved = resolveModelPaths(config || loadConfig(), rootDir);
+    const cfg = config || loadConfig();
+    const resolved = resolveModelPaths(cfg, rootDir);
 
-    if (!fs.existsSync(cliExe) || !resolved.modelExists) {
+    if (!fs.existsSync(cliExe) || !resolved.modelExists || (resolved.isOfficial && !resolved.mmprojExists)) {
       return reject(
         new Error(
           'Local engine binary or model weights not found. Run "npm start" (/setup) or "npm run setup:all".'
@@ -243,7 +250,15 @@ function queryDirectCli(imagePath, promptText, rootDir, config = null) {
     if (resolved.mmprojExists) {
       args.push('--mmproj', resolved.mmprojFile);
     }
-    args.push('-ngl', '99', '-c', '2048');
+    const { evaluateHardwareProfile, buildLlamaArgs } = require('./hardware-detector');
+    const { safety } = buildLlamaArgs(evaluateHardwareProfile(), {
+      config: cfg, modelFile: resolved.modelFile, mmprojFile: resolved.mmprojFile
+    });
+    if (safety.blocked && !cfg.model.forcedOverride) {
+      return reject(new Error('Hardware safety block: ' + safety.reason));
+    }
+    const { gpuLayers, ctxSize, batchSize, threads } = safety.adjustedParams;
+    args.push('-ngl', String(gpuLayers), '-c', String(ctxSize), '-b', String(batchSize), '-t', String(threads));
     if (resolved.chatTemplateExists) {
       args.push('--jinja', '--chat-template-file', resolved.chatTemplateFile);
     }
@@ -259,153 +274,10 @@ function queryDirectCli(imagePath, promptText, rootDir, config = null) {
 }
 
 /**
- * Multi-layer intelligent matcher that correlates model output to DOM elements:
- * 1. Element ID matching (e.g. id: "opt_2")
- * 2. Letter matching (e.g. "B", "Option B" -> matches element with "B)" or idx: 1)
- * 3. Text containment matching
- * 4. Spatial coordinate proximity (x, y)
- */
-function matchDomCandidate(visionResponse, domElements) {
-  if (!domElements) return null;
-
-  const elements = Array.isArray(domElements)
-    ? domElements
-    : Array.isArray(domElements.elements)
-    ? domElements.elements
-    : [];
-
-  if (elements.length === 0) return null;
-
-  const rawVision = String(visionResponse || '').trim();
-  const lowerVision = rawVision.toLowerCase();
-
-  // 1. Match by Element ID
-  for (const item of elements) {
-    if (item.id && item.id.length >= 3 && lowerVision.includes(item.id.toLowerCase())) {
-      return item;
-    }
-  }
-
-  // 2. Match by Explicit Option Letter
-  const letterPatterns = [
-    /\b(?:option|choice|answer|alternativa|op[cç][aã]o|letra|resposta)\s*(?:is|é|e|:)?\s*\(?([A-E])\)?\b/i,
-    /\(([A-E])\)/i,
-    /\b([A-E])[).\-]/i,
-    /\b(?:choice|option|is)\s+([A-E])\b/i,
-    /\b([A-E])\s*$/i
-  ];
-
-  let targetLetter = null;
-  for (const pat of letterPatterns) {
-    const m = rawVision.match(pat);
-    if (m && m[1]) {
-      targetLetter = m[1].toUpperCase();
-      break;
-    }
-  }
-
-  if (targetLetter) {
-    const letterIdx = targetLetter.charCodeAt(0) - 65;
-
-    for (const item of elements) {
-      const txt = String(item.text || '').trim();
-      const prefixRegex = new RegExp(`^\\(?${targetLetter}[).\\-\\s]`, 'i');
-      if (prefixRegex.test(txt)) {
-        return item;
-      }
-    }
-
-    const radios = elements.filter((el) => (el.type || '').toLowerCase() === 'radio');
-    if (radios.length > letterIdx && radios[letterIdx]) {
-      return radios[letterIdx];
-    }
-  }
-
-  // 3. Match by Text Containment
-  let bestMatch = null;
-  let bestMatchLen = 0;
-
-  for (const item of elements) {
-    const rawLabel = String(item.text || item.aria || '').toLowerCase().trim();
-    const strippedLabel = rawLabel.replace(/^[a-e][).:\-\s]+/, '').trim();
-    const candidateLabels = [rawLabel];
-    if (strippedLabel.length >= 3 && strippedLabel !== rawLabel) {
-      candidateLabels.push(strippedLabel);
-    }
-
-    for (const label of candidateLabels) {
-      if (label && label.length >= 3 && lowerVision.includes(label)) {
-        if (label.length > bestMatchLen) {
-          bestMatch = item;
-          bestMatchLen = label.length;
-        }
-      }
-    }
-  }
-  if (bestMatch) return bestMatch;
-
-  // 4. Match by Coordinate Proximity
-  const coordMatch = rawVision.match(/(?:x:?|click\()?\s*(\d{2,4})\s*[,;x]\s*(?:y:?)?\s*(\d{2,4})/i);
-  if (coordMatch) {
-    const targetX = parseInt(coordMatch[1], 10);
-    const targetY = parseInt(coordMatch[2], 10);
-
-    let closest = null;
-    let minDistance = Infinity;
-
-    for (const item of elements) {
-      if (typeof item.x === 'number' && typeof item.y === 'number') {
-        const dx = item.x - targetX;
-        const dy = item.y - targetY;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < minDistance && dist < 120) {
-          minDistance = dist;
-          closest = item;
-        }
-      }
-    }
-    if (closest) return closest;
-  }
-
-  return elements[0] || null;
-}
-
-/**
- * Fast-path check: returns candidate in <5ms when goal unambiguously targets navigation buttons.
- */
-function tryFastPath(userPrompt, domElements) {
-  if (!userPrompt || !domElements) return null;
-
-  const elements = Array.isArray(domElements)
-    ? domElements
-    : Array.isArray(domElements.elements)
-    ? domElements.elements
-    : [];
-
-  const lower = userPrompt.toLowerCase().trim();
-  const isAdvanceGoal = /next|continue|submit|finish|advance|avançar|proximo|próximo|enviar|finalizar/i.test(lower);
-
-  if (isAdvanceGoal) {
-    const btn = elements.find((el) => {
-      const t = String(el.text || el.id || '').toLowerCase();
-      const isBtn = el.tag === 'BUTTON' || /button|submit/i.test(el.type || '');
-      return isBtn && /next|continue|submit|finish|advance|avançar|proximo|próximo|enviar|finalizar/i.test(t);
-    });
-    if (btn) return btn;
-  }
-
-  return null;
-}
-
-/**
  * Main analysis pipeline fusing screenshot and compact DOM.
  */
 async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = {}) {
-  const resolvedImg = path.resolve(imagePath);
-  if (!fs.existsSync(resolvedImg)) {
-    throw new Error(`Screenshot not found at path: ${resolvedImg}`);
-  }
-
+  const start = performance.now();
   const { cfg, host, port } = resolveEndpointConfig(options);
 
   let domSummaryText = '';
@@ -421,13 +293,26 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
     }
   }
 
-  // 1. Check Fast-Path Heuristic (< 5ms, 0 tokens)
+  const region = domParsed?.region;
+  if (region && (!['x', 'y', 'width', 'height'].every(k => Number.isSafeInteger(region[k]) && region[k] >= 0)
+      || !region.width || !region.height)) throw new Error('Invalid DOM region');
+  const toViewport = el => region ? { x: el.x + region.x, y: el.y + region.y } : { x: el.x, y: el.y };
+  if (region && (!Array.isArray(domParsed.elements) || domParsed.elements.some(el =>
+    !Number.isFinite(el?.x) || !Number.isFinite(el?.y) ||
+    el.x < 0 || el.y < 0 || el.x >= region.width || el.y >= region.height
+  ))) throw new Error('DOM coordinates outside capture region');
+  const capture = region ? 'region' : 'viewport';
+
+  // Navigation can complete before a screenshot is taken.
   const fastCandidate = tryFastPath(userPrompt, domParsed);
   if (fastCandidate && options.forceVision !== true) {
     return {
       ok: true,
       mode: cfg.mode,
       engine: 'dom-fast-path',
+      confidence: 'exact',
+      elapsedMs: Math.round(performance.now() - start),
+      tokensGenerated: 0,
       cloudVisionTokens: 0,
       goal: userPrompt,
       visionReading: `Fast-path matched action button "${fastCandidate.text || fastCandidate.id}"`,
@@ -435,45 +320,62 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
         action: 'click',
         targetText: fastCandidate.text || fastCandidate.id,
         id: fastCandidate.id || null,
-        x: fastCandidate.x,
-        y: fastCandidate.y,
+        ...toViewport(fastCandidate),
         fastPaced: true
       }
     };
   }
 
+  if (imagePath === '-' || options.domOnly) {
+    return { ok: false, engine: 'dom-only', cloudVisionTokens: 0, confidence: 'none',
+      recommendedAction: { action: 'abstain', reason: 'capture_required' } };
+  }
+  const resolvedImg = path.resolve(imagePath);
+  if (!fs.existsSync(resolvedImg)) throw new Error('Screenshot not found at path: ' + resolvedImg);
+
   // 2. Build dense prompt
   const formattedPrompt = buildCombinedPrompt(userPrompt, domParsed || domSummaryText);
   const rootDir = path.resolve(__dirname, '..');
 
-  // 3. Query local visual model
+  const imageBytes = fs.readFileSync(resolvedImg);
+  const key = options.cache && !options.forceVision
+    ? createHash('sha256').update(imageBytes).update(JSON.stringify([
+        host, port, cfg.model, userPrompt, domParsed, formattedPrompt, path.extname(resolvedImg)
+      ])).digest('hex')
+    : null;
+  const cacheHit = !!key && key === lastInference?.key && performance.now() < lastInference.expires;
   let result;
-  try {
-    result = await queryRunningServer(resolvedImg, formattedPrompt, { ...options, config: cfg, host, port });
-  } catch (serverErr) {
+  if (cacheHit) {
+    result = { engine: 'memory-cache', response: lastInference.response, tokensGenerated: 0, promptTokensLocal: 0 };
+  } else {
     try {
-      result = await queryDirectCli(resolvedImg, formattedPrompt, rootDir, cfg);
-    } catch (cliErr) {
-      throw new Error(
-        `[CONNECTION ERROR] Local Web-Vision server is not active at http://${host}:${port}.\n` +
-          `Start the local vision engine before running automation:\n` +
-          `  npm start            (interactive panel -> /start)\n` +
-          `  npm run start:auto   (direct adaptive hardware launch)\n` +
-          `Details: ${serverErr.message}`
-      );
+      result = await queryRunningServer(resolvedImg, formattedPrompt, { ...options, imageBytes, config: cfg, host, port });
+    } catch (serverErr) {
+      try {
+        result = await queryDirectCli(resolvedImg, formattedPrompt, rootDir, cfg);
+      } catch (cliErr) {
+        throw new Error('Local inference failed. Check npm run start:auto. HTTP: ' + serverErr.message +
+          ' CLI: ' + cliErr.message);
+      }
     }
   }
 
-  // 4. Correlate visual reasoning with exact DOM coordinates
-  const matched = matchDomCandidate(result.response, domParsed);
+  const { target: matched, confidence, reason, evidence } = validateAction(result.response, domParsed, userPrompt);
+  if (!cacheHit) {
+    lastInference = key && matched && confidence === 'corroborated'
+      ? { key, response: result.response, expires: performance.now() + 10000 }
+      : null;
+  }
 
   return {
-    ok: true,
+    ok: Boolean(matched),
+    confidence, evidence, capture, cacheHit,
     mode: cfg.mode,
     model: cfg.model.name,
     engine: result.engine,
     cloudVisionTokens: 0,
-    elapsedMs: result.elapsedMs,
+    elapsedMs: Math.round(performance.now() - start),
+    promptTokensLocal: result.promptTokensLocal,
     imageSizeKb: result.imageSizeKb,
     tokensGenerated: result.tokensGenerated,
     goal: userPrompt || 'General Visual Inspection',
@@ -487,12 +389,10 @@ async function analyzeImageAndDom(imagePath, userPrompt, domFilePath, options = 
           targetText: matched.text || matched.aria || matched.id,
           selector: matched.selector || null,
           id: matched.id || null,
-          x: matched.x,
-          y: matched.y
+          ...toViewport(matched)
         }
       : {
-          action: 'visual_inspect_or_click',
-          note: 'Refer to coordinates and elements described in visionReading'
+          action: 'abstain', reason
         }
   };
 }
@@ -506,9 +406,11 @@ Usage:
   node src/vision-bridge.js <screenshot.jpg|png> "<goal/question>" [options]
 
 Options:
+  -                 Use instead of the screenshot for a DOM-only navigation probe
   --dom <path>      Path to compact DOM elements JSON file
   --port <number>   Port of running local vision server (default: from config or 5001)
   --host <string>   Host of running local vision server (default: 127.0.0.1)
+  --compact         Print only the decision, source and elapsed time
   --force-vision    Bypass DOM fast-path heuristic and force local VLM query
   --help            Show this help message
 `);
@@ -520,6 +422,7 @@ Options:
   let customPort = null;
   let customHost = null;
   let forceVision = false;
+  let compact = false;
   const promptParts = [];
 
   for (let i = 1; i < args.length; i += 1) {
@@ -532,6 +435,8 @@ Options:
     } else if (args[i] === '--host' && i + 1 < args.length) {
       customHost = args[i + 1];
       i += 1;
+    } else if (args[i] === '--compact') {
+      compact = true;
     } else if (args[i] === '--force-vision') {
       forceVision = true;
     } else {
@@ -545,7 +450,12 @@ Options:
     forceVision
   })
     .then((output) => {
-      console.log(JSON.stringify(output, null, 2));
+      if (compact) {
+        const { ok, engine, confidence, elapsedMs, recommendedAction } = output;
+        console.log(JSON.stringify({ ok, engine, confidence, elapsedMs, recommendedAction }));
+      } else {
+        console.log(JSON.stringify(output, null, 2));
+      }
     })
     .catch((err) => {
       console.error(JSON.stringify({ ok: false, error: err.message }));

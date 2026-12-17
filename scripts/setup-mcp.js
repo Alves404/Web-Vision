@@ -31,7 +31,24 @@ const MCP_PAYLOAD = {
   }
 };
 
-function setupMcp() {
+function setupMcp(ide = require('../src/config-store').loadConfig().primaryIde) {
+  if (ide === 'codex') {
+    const file = path.join(PROJECT_ROOT, '.codex', 'config.toml');
+    if (!fs.existsSync(file)) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const { command, args } = MCP_PAYLOAD.mcpServers['chrome-devtools'];
+      fs.writeFileSync(file, [
+        '[mcp_servers.chrome-devtools]', 'command = ' + JSON.stringify(command),
+        'args = ' + JSON.stringify(args), 'startup_timeout_sec = 60', ''
+      ].join('\n'), { flag: 'wx' });
+    }
+    if (!/^\s*\[mcp_servers\.chrome-devtools\]/m.test(fs.readFileSync(file, 'utf8'))) {
+      throw new Error('Existing Codex configuration preserved. Merge the MCP table from docs/CODEX.md.');
+    }
+    console.log('Codex project config found. Open this trusted project and verify /mcp. See docs/CODEX.md.');
+    return;
+  }
+
   const mcpConfigPath = path.join(PROJECT_ROOT, 'mcp_config.json');
   const dotMcpPath = path.join(PROJECT_ROOT, '.mcp.json');
 
@@ -79,7 +96,7 @@ function setupMcp() {
 }
 
 if (require.main === module) {
-  setupMcp();
+  setupMcp(process.argv.includes('--codex') ? 'codex' : undefined);
 }
 
 module.exports = { setupMcp, MCP_PAYLOAD };

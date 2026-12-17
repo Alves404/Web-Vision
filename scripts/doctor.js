@@ -214,12 +214,16 @@ ${cyan}${bold}==================================================================
   }
 
   // 7. Chrome DevTools MCP Configuration & Foreground Flags
-  const mcpPath = path.join(PROJECT_ROOT, 'mcp_config.json');
+  const codex = cfg.primaryIde === 'codex';
+  const mcpPath = path.join(PROJECT_ROOT, codex ? '.codex/config.toml' : 'mcp_config.json');
   const dotMcpPath = path.join(PROJECT_ROOT, '.mcp.json');
-  const hasMcp = fs.existsSync(mcpPath) || fs.existsSync(dotMcpPath);
+  const hasMcp = fs.existsSync(mcpPath) || (!codex && fs.existsSync(dotMcpPath));
   if (hasMcp) {
     const rawMcp = fs.readFileSync(fs.existsSync(mcpPath) ? mcpPath : dotMcpPath, 'utf8');
-    const isForeground = rawMcp.includes('--start-maximized') && rawMcp.includes('--headless=false');
+    const server = codex
+      ? rawMcp.split(/^\s*\[mcp_servers\.chrome-devtools\]/m)[1]?.split(/^\s*\[/m)[0] || ''
+      : rawMcp;
+    const isForeground = server.includes('--start-maximized') && server.includes('--headless=false') && !server.includes('--headless=true');
     if (isForeground) {
       console.log(` ${green}[OK]${reset} DevTools MCP: Configured for visible maximized foreground execution`);
     } else {
@@ -228,17 +232,17 @@ ${cyan}${bold}==================================================================
       allOk = false;
     }
   } else {
-    console.log(` ${yellow}[WARNING]${reset} DevTools MCP: Missing mcp_config.json.`);
+    console.log(` ${yellow}[WARNING]${reset} DevTools MCP: Missing ${mcpPath}.`);
     console.log(`           Run: ${bold}npm run setup:mcp${reset}`);
     allOk = false;
   }
 
-  // 8. Global Skill Sync
-  const globalSkillPath = path.join(os.homedir(), '.agents', 'skills', 'web-vision', 'SKILL.md');
+  // 8. Skill discovery
+  const globalSkillPath = path.join(codex ? PROJECT_ROOT : os.homedir(), '.agents', 'skills', 'web-vision', 'SKILL.md');
   if (fs.existsSync(globalSkillPath)) {
-    console.log(` ${green}[OK]${reset} Global Agent Skill: Synced at "${globalSkillPath}"`);
+    console.log(` ${green}[OK]${reset} Agent Skill: Synced at "${globalSkillPath}"`);
   } else {
-    console.log(` ${yellow}[INFO]${reset} Global Agent Skill: Not synced yet (Run: ${bold}npm run setup:mcp${reset})`);
+    console.log(` ${yellow}[INFO]${reset} Agent Skill: Not synced yet (Run: ${bold}npm run setup:mcp${reset})`);
   }
 
   // 9. Active Local Vision Server

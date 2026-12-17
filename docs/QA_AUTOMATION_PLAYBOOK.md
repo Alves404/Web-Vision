@@ -28,7 +28,7 @@ See [`docs/BENCHMARKS.md`](BENCHMARKS.md) for the complete reproducible proof (`
 ## 3. Core Browser Automation Patterns
 
 ### Pattern A: Semantic DOM Extraction & Noise Filtering (`src/dom-extractor.js`)
-Inject `src/dom-extractor.js` into the active tab via `evaluate_script` and call `window.extractCompactDOM(30)`. It automatically:
+Inject `src/dom-extractor.js` into the active tab via `evaluate_script` and call `window.extractDOMSnapshot(30)`. It automatically:
 1. Binds `<input type="radio">` and `<input type="checkbox">` elements to their true `<label for="...">`, wrapping `<label>`, or sibling text.
 2. Strips headers, footers, navigation menus, and cookie banners (`-98.5%` DOM payload reduction).
 3. Captures the active question heading (`detectActiveQuestion`) and serializes candidates into an ultra-dense prompt.
@@ -38,7 +38,7 @@ Inject `src/qa-task-runner.js` and invoke `window.highlightAndSelect`:
 
 ```javascript
 () => window.highlightAndSelect('opt_b', 420, 332, {
-  visualDelayMs: 250,
+  verify: true, visualDelayMs: 400,
   highlightColor: '#10b981'
 })
 ```
@@ -46,9 +46,9 @@ Smoothly scrolls the element into view, renders a luminous `#10b981` green outli
 
 ### Pattern C: Step Progression & Modal Interception (`window.advanceWithVisualFeedback`)
 ```javascript
-() => window.advanceWithVisualFeedback({ visualDelayMs: 250 })
+() => window.advanceWithVisualFeedback({ verify: true, visualDelayMs: 400 })
 ```
-Automatically detects open confirmation modals first, or locates and clicks primary progression buttons (`Next`, `Continue`, `Submit`, `Finish`).
+By default only a unique Next or Continue button can advance the workflow. Use an explicit intent for submit, finish or confirm. Stop on failed verification. See the [decision contract](CODEX.md#decision-contract).
 
 ### Pattern D: Mandatory Foreground Tab Orchestration
 1. `new_page({ url: "https://target-portal.example", background: false })`
@@ -63,7 +63,7 @@ Automatically detects open confirmation modals first, or locates and clicks prim
 [ Visible Chrome DevTools MCP Window ]
           │
           ├──> take_screenshot("./current_capture.png")
-          ├──> evaluate_script("() => window.extractCompactDOM(30)") -> "./current_dom.json"
+          ├──> evaluate_script("() => window.extractDOMSnapshot(30)") -> "./current_dom.json"
           │
 [ Local Web-Vision Server (127.0.0.1:5001) ]
           │

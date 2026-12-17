@@ -40,6 +40,7 @@ const OFFICIAL_MODEL = Object.freeze({
 const SUPPORTED_MODES = Object.freeze(['hybrid', 'standalone']);
 const SUPPORTED_IDES = Object.freeze([
   'antigravity',
+  'codex',
   'cursor',
   'claude-code',
   'windsurf',
