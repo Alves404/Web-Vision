@@ -22,6 +22,7 @@ const readline = require('readline');
 const { spawn } = require('child_process');
 
 const pkg = require('../package.json');
+const { introFrames, introPalette } = require('./intro');
 const {
   PROJECT_ROOT,
   OFFICIAL_MODEL,
@@ -48,15 +49,13 @@ const {
   installOfficialMoondream
 } = require('./model-manager');
 
+const palette = introPalette(process.stdout.getColorDepth?.() ?? 4);
 const ANSI = {
   reset: '\x1b[0m',
   bold: '\x1b[1m',
   dim: '\x1b[2m',
-  cyan: '\x1b[36m',
-  brightCyan: '\x1b[96m',
-  blue: '\x1b[34m',
-  magenta: '\x1b[35m',
-  brightMagenta: '\x1b[95m',
+  amber: palette.amber,
+  gold: palette.gold,
   green: '\x1b[32m',
   brightGreen: '\x1b[92m',
   yellow: '\x1b[33m',
@@ -123,10 +122,12 @@ function probeServerOnline(host = '127.0.0.1', port = 5001, timeoutMs = 1000) {
 }
 
 /**
- * Plays a sleek, skippable ASCII scanline boot animation when running in an interactive TTY.
+ * Play the blinking eye before the panel or setup wizard takes over.
  */
 async function playIntroAnimation(options = {}) {
-  if (options.noAnim || !process.stdout.isTTY) {
+  const width = Math.max(...ASCII_LOGO_LINES.map(line => line.length)) + 4;
+  if (options.noAnim || !process.stdout.isTTY || !process.stdin.isTTY ||
+      process.env.TERM === 'dumb' || process.stdout.columns <= width || process.stdout.rows < 10) {
     return;
   }
 
@@ -137,6 +138,7 @@ async function playIntroAnimation(options = {}) {
 
   const canRaw = Boolean(process.stdin.isTTY && typeof process.stdin.setRawMode === 'function');
   const prevRaw = canRaw ? process.stdin.isRaw : false;
+  const wasFlowing = process.stdin.readableFlowing;
 
   try {
     process.stdout.write(ANSI.hideCursor + ANSI.clearScreen);
@@ -146,53 +148,24 @@ async function playIntroAnimation(options = {}) {
       process.stdin.once('data', onKeypress);
     }
 
-    const palette = [ANSI.brightCyan, ANSI.cyan, ANSI.brightCyan, ANSI.brightMagenta, ANSI.magenta];
-
-    // Phase 1: Scanline reveal of ASCII logo
-    for (let step = 0; step <= ASCII_LOGO_LINES.length; step += 1) {
-      if (skipped) break;
-      process.stdout.write('\x1b[H');
-      console.log('');
-      for (let i = 0; i < ASCII_LOGO_LINES.length; i += 1) {
-        if (i < step) {
-          console.log(`  ${palette[i % palette.length]}${ANSI.bold}${ASCII_LOGO_LINES[i]}${ANSI.reset}`);
-        } else if (i === step) {
-          const glitch = ASCII_LOGO_LINES[i].replace(/[^\s]/g, '░');
-          console.log(`  ${ANSI.gray}${glitch}${ANSI.reset}`);
-        } else {
-          console.log('');
-        }
-      }
-      await sleep(75);
-    }
-
-    // Phase 2: Subsystem telemetry pulse
-    const bootSteps = [
-      'Scanning host GPU VRAM, CPU cores & RAM reserves...',
-      'Activating Hardware Safety Traffic Light Guardrail...',
-      'Initializing Hybrid AI Bridge & Zero-Token Vision Engine...'
-    ];
-
-    if (!skipped) {
-      console.log(
-        `\n  ${ANSI.dim}Hybrid Local Vision Co-Processor & DOM-Fusion Engine v${pkg.version}${ANSI.reset}`
-      );
-      for (const msg of bootSteps) {
-        if (skipped) break;
-        process.stdout.write(`  ${ANSI.brightCyan}[●]${ANSI.reset} ${msg}`);
-        await sleep(140);
-        process.stdout.write(`\r  ${ANSI.brightGreen}[✓]${ANSI.reset} ${msg}\n`);
-      }
-      await sleep(160);
+    const height = Math.min(16, process.stdout.rows - 1);
+    const top = 1 + Math.floor((process.stdout.rows - height) / 2);
+    const margin = ' '.repeat(Math.floor((process.stdout.columns - width) / 2));
+    for (const { rows, ms } of introFrames(ASCII_LOGO_LINES, width, palette, height)) {
+      if (skipped || process.stdout.columns <= width + margin.length || process.stdout.rows < top + height) break;
+      const frame = rows.map(row => '\x1b[2K' + margin + row).join('\r\n');
+      process.stdout.write(`\x1b[${top};1H` + ANSI.bold + frame + ANSI.reset);
+      await sleep(ms);
     }
   } finally {
     if (canRaw) {
       process.stdin.removeListener('data', onKeypress);
+      if (!wasFlowing) process.stdin.pause();
       try {
         process.stdin.setRawMode(Boolean(prevRaw));
       } catch (e) {}
     }
-    process.stdout.write(ANSI.showCursor);
+    process.stdout.write(ANSI.reset + ANSI.clearScreen + ANSI.showCursor);
   }
 }
 
@@ -220,10 +193,9 @@ async function renderDashboardHeader(managedServerProc = null) {
   const llamaBin = resolveLlamaBinary();
   const online = await probeServerOnline(cfg.server.host, cfg.server.port);
 
-  const palette = [ANSI.brightCyan, ANSI.cyan, ANSI.brightCyan, ANSI.brightMagenta, ANSI.magenta];
   console.log('');
   for (let i = 0; i < ASCII_LOGO_LINES.length; i += 1) {
-    console.log(`  ${palette[i % palette.length]}${ANSI.bold}${ASCII_LOGO_LINES[i]}${ANSI.reset}`);
+    console.log(`  ${palette.logo[i]}${ANSI.bold}${ASCII_LOGO_LINES[i]}${ANSI.reset}`);
   }
   console.log(
     `  ${ANSI.bold}Web-Vision CLI v${pkg.version}${ANSI.reset} ${ANSI.gray}| AGPL-3.0 + Apache-2.0 | Zero-Dependency Hybrid Vision Panel${ANSI.reset}`
@@ -234,8 +206,8 @@ async function renderDashboardHeader(managedServerProc = null) {
 
   const modeBadge =
     cfg.mode === 'hybrid'
-      ? `${ANSI.brightCyan}${ANSI.bold}HYBRID EXTENSION${ANSI.reset} ${ANSI.gray}(Paired IDE: ${cfg.primaryIde} | Up to 99% token savings)${ANSI.reset}`
-      : `${ANSI.brightMagenta}${ANSI.bold}STANDALONE LOCAL${ANSI.reset} ${ANSI.gray}(100% On-Device | 0 cloud tokens)${ANSI.reset}`;
+      ? `${ANSI.gold}${ANSI.bold}HYBRID EXTENSION${ANSI.reset} ${ANSI.gray}(Paired IDE: ${cfg.primaryIde} | Up to 99% token savings)${ANSI.reset}`
+      : `${ANSI.white}${ANSI.bold}STANDALONE LOCAL${ANSI.reset} ${ANSI.gray}(100% On-Device | 0 cloud tokens)${ANSI.reset}`;
 
   const weightsReady =
     plan.resolved.modelExists && (!plan.resolved.isOfficial || plan.resolved.mmprojExists);
@@ -265,7 +237,7 @@ async function renderDashboardHeader(managedServerProc = null) {
     `  ${ANSI.gray}────────────────────────────────────────────────────────────────────────────${ANSI.reset}`
   );
   console.log(
-    `  ${ANSI.dim}Type ${ANSI.reset}${ANSI.cyan}/setup${ANSI.reset}${ANSI.dim} to configure, ${ANSI.reset}${ANSI.cyan}/start${ANSI.reset}${ANSI.dim} to launch vision server, ${ANSI.reset}${ANSI.cyan}/ide${ANSI.reset}${ANSI.dim} for IDE copy-paste, ${ANSI.reset}${ANSI.cyan}/help${ANSI.reset}${ANSI.dim} for all commands.${ANSI.reset}\n`
+    `  ${ANSI.dim}Type ${ANSI.reset}${ANSI.amber}/setup${ANSI.reset}${ANSI.dim} to configure, ${ANSI.reset}${ANSI.amber}/start${ANSI.reset}${ANSI.dim} to launch vision server, ${ANSI.reset}${ANSI.amber}/ide${ANSI.reset}${ANSI.dim} for IDE copy-paste, ${ANSI.reset}${ANSI.amber}/help${ANSI.reset}${ANSI.dim} for all commands.${ANSI.reset}\n`
   );
 }
 
@@ -364,9 +336,9 @@ function printIdeCopyPasteInstructions() {
   const cfg = loadConfig();
   const repoDir = PROJECT_ROOT;
 
-  console.log(`\n${ANSI.cyan}${ANSI.bold}============================================================================${ANSI.reset}`);
-  console.log(`${ANSI.cyan}${ANSI.bold}  COPY-PASTE INSTRUCTIONS FOR AI CODING IDEs (HYBRID MODE)${ANSI.reset}`);
-  console.log(`${ANSI.cyan}${ANSI.bold}============================================================================${ANSI.reset}\n`);
+  console.log(`\n${ANSI.amber}${ANSI.bold}============================================================================${ANSI.reset}`);
+  console.log(`${ANSI.amber}${ANSI.bold}  COPY-PASTE INSTRUCTIONS FOR AI CODING IDEs (HYBRID MODE)${ANSI.reset}`);
+  console.log(`${ANSI.amber}${ANSI.bold}============================================================================${ANSI.reset}\n`);
 
   console.log(`${ANSI.bold}1. Copy & Paste to Auto-Install Web-Vision via your AI Coding IDE${ANSI.reset}`);
   console.log(`${ANSI.gray}   (Works in Google Antigravity IDE / agy, Codex, Cursor, Claude Code, Windsurf, VS Code)${ANSI.reset}\n`);
@@ -385,7 +357,7 @@ function printIdeCopyPasteInstructions() {
 
   console.log(`${ANSI.bold}2. Copy & Paste to Run Live Visual Web Automation (Up to 99% Token Savings)${ANSI.reset}`);
   console.log(`${ANSI.gray}   (Active Mode: ${cfg.mode.toUpperCase()} | Local Endpoint: http://${cfg.server.host}:${cfg.server.port})${ANSI.reset}\n`);
-  console.log(`${ANSI.brightCyan}----------------------------------------------------------------------------${ANSI.reset}`);
+  console.log(`${ANSI.gold}----------------------------------------------------------------------------${ANSI.reset}`);
   console.log(
     [
       `Act as an Autonomous Visual QA Pilot executing the Web-Vision Hybrid Protocol (${repoDir}).`,
@@ -404,7 +376,7 @@ function printIdeCopyPasteInstructions() {
       '5. Do NOT dump answer keys in chat; output only concise 1-line progress logs per step.'
     ].join('\n')
   );
-  console.log(`${ANSI.brightCyan}----------------------------------------------------------------------------${ANSI.reset}\n`);
+  console.log(`${ANSI.gold}----------------------------------------------------------------------------${ANSI.reset}\n`);
 }
 
 /**
@@ -436,7 +408,7 @@ async function confirmHardwareSafety(rl, modelTitle, safety, cliForce = false) {
   console.log(
     `    ${ANSI.brightGreen}[1]${ANSI.reset} Switch to Official Pinned Moondream 2 Q4_K (~877 MB text + ~868 MB mmproj) ${ANSI.green}(Recommended)${ANSI.reset}`
   );
-  console.log(`    ${ANSI.cyan}[2]${ANSI.reset} Cancel and choose a smaller custom model`);
+  console.log(`    ${ANSI.amber}[2]${ANSI.reset} Cancel and choose a smaller custom model`);
   console.log(
     `    ${ANSI.red}[3]${ANSI.reset} Advanced Override — Confirm ${ANSI.bold}FORCE${ANSI.reset} to assume full hardware freeze risk`
   );
@@ -470,7 +442,7 @@ async function confirmHardwareSafety(rl, modelTitle, safety, cliForce = false) {
 async function runModelSelectionWizard(rl, hwProfile, options = {}) {
   const cliForce = Boolean(options.force);
 
-  console.log(`\n${ANSI.cyan}${ANSI.bold}── Local Vision AI Model Configuration ─────────────────────────────────────${ANSI.reset}`);
+  console.log(`\n${ANSI.amber}${ANSI.bold}── Local Vision AI Model Configuration ─────────────────────────────────────${ANSI.reset}`);
   console.log(`  Official Pinned Default Stack (High QA accuracy, ultra-low < 2.2 GB RAM/VRAM):`);
   console.log(`    • Text Model:       ${ANSI.green}models/${OFFICIAL_MODEL.textFilename}${ANSI.reset} (~877 MB, ${OFFICIAL_MODEL.textOriginRepo})`);
   console.log(`    • Vision Projector: ${ANSI.green}models/${OFFICIAL_MODEL.mmprojFilename}${ANSI.reset} (~868 MB, ${OFFICIAL_MODEL.mmprojOriginRepo})`);
@@ -521,8 +493,8 @@ async function runModelSelectionWizard(rl, hwProfile, options = {}) {
 
   // User answered YES -> Ask Link vs Local Directory
   console.log(`\n  How would you like to provide your local AI model?`);
-  console.log(`    ${ANSI.brightCyan}[1]${ANSI.reset} Paste a download link (Direct .gguf URL or Hugging Face repository link)`);
-  console.log(`    ${ANSI.brightCyan}[2]${ANSI.reset} Paste a local directory or .gguf file path already on this computer`);
+  console.log(`    ${ANSI.gold}[1]${ANSI.reset} Paste a download link (Direct .gguf URL or Hugging Face repository link)`);
+  console.log(`    ${ANSI.gold}[2]${ANSI.reset} Paste a local directory or .gguf file path already on this computer`);
   console.log(`    ${ANSI.gray}[3]${ANSI.reset} Use the Official Pinned Moondream 2 Q4_K stack instead`);
 
   const sourceChoice = await askLine(rl, `\n  Select option [1/2/3] (default: 1): `);
@@ -630,7 +602,7 @@ async function runModelSelectionWizard(rl, hwProfile, options = {}) {
   let targetMmprojBytes = 0;
 
   if (parsedLink.kind === 'hf-repo') {
-    console.log(`  ${ANSI.cyan}[*] Inspecting Hugging Face repository "${parsedLink.repoId}"...${ANSI.reset}`);
+    console.log(`  ${ANSI.amber}[*] Inspecting Hugging Face repository "${parsedLink.repoId}"...${ANSI.reset}`);
     let repoInfo;
     try {
       repoInfo = await inspectHuggingFaceRepo(parsedLink.repoId, parsedLink.branch || 'main');
@@ -680,7 +652,7 @@ async function runModelSelectionWizard(rl, hwProfile, options = {}) {
   } else {
     targetModelUrl = parsedLink.url;
     targetModelFilename = parsedLink.filename;
-    console.log(`  ${ANSI.cyan}[*] Probing remote model size before downloading...${ANSI.reset}`);
+    console.log(`  ${ANSI.amber}[*] Probing remote model size before downloading...${ANSI.reset}`);
     const probe = await probeRemoteFileSize(targetModelUrl);
     targetModelBytes = probe.sizeBytes || 0;
     console.log(
@@ -715,12 +687,12 @@ async function runModelSelectionWizard(rl, hwProfile, options = {}) {
   const destModelPath = path.join(modelsDir, targetModelFilename);
   let destMmprojPath = null;
 
-  console.log(`\n  ${ANSI.cyan}[>] Downloading custom model into models/${targetModelFilename}...${ANSI.reset}`);
+  console.log(`\n  ${ANSI.amber}[>] Downloading custom model into models/${targetModelFilename}...${ANSI.reset}`);
   await downloadFileWithProgress(targetModelUrl, destModelPath, { label: targetModelFilename });
 
   if (targetMmprojUrl && targetMmprojFilename) {
     destMmprojPath = path.join(modelsDir, targetMmprojFilename);
-    console.log(`  ${ANSI.cyan}[>] Downloading vision projector into models/${targetMmprojFilename}...${ANSI.reset}`);
+    console.log(`  ${ANSI.amber}[>] Downloading vision projector into models/${targetMmprojFilename}...${ANSI.reset}`);
     await downloadFileWithProgress(targetMmprojUrl, destMmprojPath, { label: targetMmprojFilename });
   }
 
@@ -746,9 +718,9 @@ async function runModelSelectionWizard(rl, hwProfile, options = {}) {
  * Full Guided Onboarding Wizard (/setup or --setup).
  */
 async function runSetupWizard(rl, options = {}) {
-  console.log(`\n${ANSI.brightCyan}${ANSI.bold}============================================================================${ANSI.reset}`);
-  console.log(`${ANSI.brightCyan}${ANSI.bold}  WEB-VISION v${pkg.version} — INTERACTIVE HYBRID & HARDWARE SETUP WIZARD${ANSI.reset}`);
-  console.log(`${ANSI.brightCyan}${ANSI.bold}============================================================================${ANSI.reset}`);
+  console.log(`\n${ANSI.gold}${ANSI.bold}============================================================================${ANSI.reset}`);
+  console.log(`${ANSI.gold}${ANSI.bold}  WEB-VISION v${pkg.version} — INTERACTIVE HYBRID & HARDWARE SETUP WIZARD${ANSI.reset}`);
+  console.log(`${ANSI.gold}${ANSI.bold}============================================================================${ANSI.reset}`);
 
   // 1. Hardware Scan
   const hw = evaluateHardwareProfile();
@@ -762,17 +734,17 @@ async function runSetupWizard(rl, options = {}) {
   console.log(`  • Processor:   ${hw.system.cpuModel} (${hw.system.logicalCores} threads -> ${hw.system.safeThreads} safe workers)`);
   console.log(`  • Memory:      ${hw.system.totalRamGb} GB RAM (${hw.system.freeRamGb} GB free)`);
   console.log(`  • Accelerator: ${gpuSummary}`);
-  console.log(`  • Assigned:    ${ANSI.magenta}${hw.profile.tierName}${ANSI.reset} [Backend: ${ANSI.green}${hw.profile.backend.toUpperCase()}${ANSI.reset}]`);
+  console.log(`  • Assigned:    ${ANSI.white}${hw.profile.tierName}${ANSI.reset} [Backend: ${ANSI.green}${hw.profile.backend.toUpperCase()}${ANSI.reset}]`);
 
   // 2. Mode Selection (Hybrid vs Standalone)
   console.log(`\n${ANSI.bold}Step 2/4 — Select Operation Mode:${ANSI.reset}`);
   console.log(
-    `  ${ANSI.brightCyan}[1]${ANSI.reset} ${ANSI.bold}Hybrid Extension Mode (Recommended)${ANSI.reset} — Acts as local visual eyes for your`
+    `  ${ANSI.gold}[1]${ANSI.reset} ${ANSI.bold}Hybrid Extension Mode (Recommended)${ANSI.reset} — Acts as local visual eyes for your`
   );
   console.log(`      primary AI IDE (Antigravity, Codex, Cursor, Claude Code, Windsurf, Copilot).`);
   console.log(`      ${ANSI.green}Eliminates cloud image uploads for up to 99% token savings.${ANSI.reset}`);
   console.log(
-    `  ${ANSI.brightMagenta}[2]${ANSI.reset} ${ANSI.bold}Standalone Local Mode${ANSI.reset} — 100% self-hosted local vision execution (0 cloud tokens).`
+    `  ${ANSI.white}[2]${ANSI.reset} ${ANSI.bold}Standalone Local Mode${ANSI.reset} — 100% self-hosted local vision execution (0 cloud tokens).`
   );
 
   const modeAns = await askLine(rl, `\n  Choose mode [1/2] (default: 1 - Hybrid): `);
@@ -827,8 +799,8 @@ async function runSetupWizard(rl, options = {}) {
   }
 
   console.log(`\n${ANSI.brightGreen}${ANSI.bold}✓ Setup complete! Configuration saved to config/web-vision.json.${ANSI.reset}`);
-  console.log(`  • Launch local server: type ${ANSI.cyan}/start${ANSI.reset} (or run ${ANSI.cyan}npm run start:auto${ANSI.reset})`);
-  console.log(`  • Copy IDE prompt:     type ${ANSI.cyan}/ide${ANSI.reset}\n`);
+  console.log(`  • Launch local server: type ${ANSI.amber}/start${ANSI.reset} (or run ${ANSI.amber}npm run start:auto${ANSI.reset})`);
+  console.log(`  • Copy IDE prompt:     type ${ANSI.amber}/ide${ANSI.reset}\n`);
 }
 
 /**
@@ -858,7 +830,7 @@ async function startInteractivePanel(options = {}) {
   if (!hasSavedConfig() && process.stdin.isTTY) {
     const runFirst = await askLine(
       reader,
-      `  ${ANSI.brightCyan}[First Run Detected]${ANSI.reset} Start the 1-minute guided Hybrid & Hardware setup now? [Y/n]: `
+      `  ${ANSI.gold}[First Run Detected]${ANSI.reset} Start the 1-minute guided Hybrid & Hardware setup now? [Y/n]: `
     );
     if (runFirst !== null && !/^n(?:o)?$/i.test(runFirst)) {
       await runSetupWizard(reader, options);
@@ -868,8 +840,8 @@ async function startInteractivePanel(options = {}) {
   let running = true;
   while (running) {
     const cfg = loadConfig();
-    const modeTag = cfg.mode === 'hybrid' ? `${ANSI.cyan}hybrid${ANSI.reset}` : `${ANSI.magenta}local${ANSI.reset}`;
-    const raw = await askLine(reader, `${ANSI.bold}web-vision${ANSI.reset} (${modeTag}) ${ANSI.brightCyan}❯${ANSI.reset} `);
+    const modeTag = cfg.mode === 'hybrid' ? `${ANSI.amber}hybrid${ANSI.reset}` : `${ANSI.white}local${ANSI.reset}`;
+    const raw = await askLine(reader, `${ANSI.bold}web-vision${ANSI.reset} (${modeTag}) ${ANSI.gold}❯${ANSI.reset} `);
     if (raw === null) {
       stopManagedServer();
       break;
@@ -886,7 +858,7 @@ async function startInteractivePanel(options = {}) {
         case '/?': {
           console.log(`\n${ANSI.bold}Available Slash Commands:${ANSI.reset}`);
           for (const item of SLASH_COMMANDS) {
-            console.log(`  ${ANSI.brightCyan}${item.cmd.padEnd(14)}${ANSI.reset} ${item.desc}`);
+            console.log(`  ${ANSI.gold}${item.cmd.padEnd(14)}${ANSI.reset} ${item.desc}`);
           }
           console.log('');
           break;
@@ -1020,7 +992,7 @@ async function startInteractivePanel(options = {}) {
               : engineDir;
           }
 
-          console.log(`  ${ANSI.cyan}[>] Launching local vision server on http://${refreshedPlan.host}:${refreshedPlan.port}...${ANSI.reset}`);
+          console.log(`  ${ANSI.amber}[>] Launching local vision server on http://${refreshedPlan.host}:${refreshedPlan.port}...${ANSI.reset}`);
           const logPath = path.join(PROJECT_ROOT, 'llama-server.log');
           const logFd = fs.openSync(logPath, 'a');
 
@@ -1074,7 +1046,7 @@ async function startInteractivePanel(options = {}) {
 
         default: {
           console.log(
-            `  ${ANSI.yellow}Unknown command "${cmdRaw}". Type ${ANSI.cyan}/help${ANSI.yellow} to see available slash commands.${ANSI.reset}\n`
+            `  ${ANSI.yellow}Unknown command "${cmdRaw}". Type ${ANSI.amber}/help${ANSI.yellow} to see available slash commands.${ANSI.reset}\n`
           );
           break;
         }

@@ -376,6 +376,26 @@ async function main() {
     assert.ok(bench.tokenProof.savingsVsScreenshotOnlyPct >= 95.0);
   });
 
+  await runTest('CLI eye animation fits compact terminals and resolves to the full logo', () => {
+    const { stripVTControlCharacters } = require('util');
+    const { introFrames, introPalette } = require('../src/intro');
+    const { ASCII_LOGO_LINES } = require('../src/cli-panel');
+    const width = Math.max(...ASCII_LOGO_LINES.map(line => line.length)) + 4;
+    for (let height = 9; height <= 16; height++) {
+      const frames = [...introFrames(ASCII_LOGO_LINES, width, introPalette(24), height)];
+      for (const { rows } of frames) {
+        assert.strictEqual(rows.length, height);
+        for (const row of rows) {
+          const text = stripVTControlCharacters(row);
+          assert.ok(text.length <= width && /^[ -~]*$/.test(text));
+          assert.ok(!text.includes('undefined'));
+        }
+      }
+      const last = frames.at(-1).rows.map(stripVTControlCharacters).filter(Boolean);
+      assert.deepStrictEqual(last, ASCII_LOGO_LINES.map(line => '  ' + line));
+    }
+  });
+
   await runTest('CLI flags (--version, --help, --hardware, --ide) & JS/Bash syntax validation', () => {
     const cliBin = path.join(PROJECT_ROOT, 'bin', 'web-vision.js');
     for (const flag of ['--version', '--help', '--hardware', '--ide']) {
@@ -402,6 +422,7 @@ async function main() {
       'src/config-store.js',
       'src/dom-extractor.js',
       'src/hardware-detector.js',
+      'src/intro.js',
       'src/model-manager.js',
       'src/qa-task-runner.js',
       'src/vision-bridge.js',

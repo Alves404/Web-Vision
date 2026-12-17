@@ -94,6 +94,8 @@ Launch the `agy`-inspired terminal control panel anytime with `npm start` (or `n
   web-vision (hybrid) ❯
 ```
 
+An ASCII eye blinks and opens into the Web-Vision logo when you run `npm start` or `npm run setup` in an interactive terminal. Press any key to skip it or run `npm run setup -- --no-anim` to go straight to the wizard.
+
 ### Guided Setup Wizard (`/setup`) & Model Policy
 
 When you run `/setup` (or `/model`), Web-Vision walks you through:
